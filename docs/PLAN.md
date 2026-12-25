@@ -31,9 +31,11 @@ web-kit/
 
 | 모듈       | 의존성                                                                                                | 규칙                                 |
 | ---------- | ----------------------------------------------------------------------------------------------------- | ------------------------------------ |
-| core       | 없음 (JDK만)                                                                                          | Spring, Jakarta, SLF4J도 넣지 않는다 |
-| mvc        | `api`: core, `spring-boot-starter-webmvc`                                                             | 자동설정 포함                        |
+| core       | 런타임 없음                                                                                           | Spring, Jakarta, SLF4J도 넣지 않는다 |
+| mvc        | `api`: core, `spring-boot-starter-webmvc`, jspecify                                                   | 자동설정 포함                        |
 | mvc (선택) | `compileOnly`: spring-tx, jakarta.validation, spring-security, spring-security-oauth2-resource-server | classpath에 있을 때만 활성화         |
+
+모든 패키지에 JSpecify `@NullMarked`를 붙이고, null을 허용하는 곳에만 `@Nullable`을 단다. core에서는 `compileOnly`로만 써서 런타임 의존성 0개를 유지한다.
 
 빌드는 Gradle Kotlin DSL을 쓴다. 배포 설정은 기존 `excel-kit` 저장소(<https://github.com/dornol/excel-kit>, 로컬 `~/IdeaProjects/excel-kit`)의 관례를 따른다.
 
@@ -45,8 +47,8 @@ core는 HTTP를 모른다. 앱은 `ErrorCode`를 enum으로 구현하고 `Busine
 
 ```java
 public enum ErrorType {
-    INVALID, UNAUTHORIZED, FORBIDDEN, NOT_FOUND,
-    CONFLICT, TOO_MANY_REQUESTS, EXTERNAL, INTERNAL
+    INVALID, UNAUTHENTICATED, PERMISSION_DENIED, NOT_FOUND,
+    CONFLICT, LIMIT_EXCEEDED, EXTERNAL, INTERNAL
 }
 
 public interface ErrorCode {
@@ -57,12 +59,13 @@ public interface ErrorCode {
 
 public class BusinessException extends RuntimeException {
     public BusinessException(ErrorCode errorCode);
-    public BusinessException(ErrorCode errorCode, Throwable cause);
+    public BusinessException(ErrorCode errorCode, @Nullable Throwable cause);
     public ErrorCode errorCode();
     // getMessage()는 errorCode.message()
 }
 ```
 
+- `ErrorType`은 HTTP 용어를 쓰지 않는 큰 분류다. 구체적인 에러는 앱의 도메인이 `ErrorCode`로 정의한다. 업무 규칙 위반(예: 잔액 부족)은 `CONFLICT`로 분류한다.
 - `errorCode`가 null이면 생성 시점에 `NullPointerException`을 던진다.
 - `BusinessException`은 상속할 수 있게 둔다.
 
@@ -95,7 +98,7 @@ MVC에서 처리되는 에러와 401/403 응답은 `application/problem+json`이
 | 그 밖의 Spring MVC 예외                                                                                         | Spring 기본값    | 기본 코드 표        | 4xx는 Spring 기본값, 5xx는 고정 문구 | 4xx warn, 5xx error + 스택트레이스 |
 | 나머지 `Exception`                                                                                              | 500              | `INTERNAL_ERROR`    | 고정 문구                            | error + 스택트레이스               |
 
-ErrorType 매핑: INVALID 400, UNAUTHORIZED 401, FORBIDDEN 403, NOT_FOUND 404, CONFLICT 409, TOO_MANY_REQUESTS 429, EXTERNAL 502, INTERNAL 500.
+ErrorType 매핑: INVALID 400, UNAUTHENTICATED 401, PERMISSION_DENIED 403, NOT_FOUND 404, CONFLICT 409, LIMIT_EXCEEDED 429, EXTERNAL 502, INTERNAL 500.
 
 `ConstraintViolationException`은 서비스 계층의 서버 버그로 날 수도 있지만 구분하지 않고 400으로 처리한다. 이 한계를 README에 적는다.
 

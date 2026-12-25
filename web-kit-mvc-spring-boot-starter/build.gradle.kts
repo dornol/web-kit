@@ -10,6 +10,7 @@ val testBootVersion = providers.gradleProperty("testBootVersion").orElse(libs.ve
 dependencies {
     api(project(":web-kit-core"))
     api(libs.spring.boot.starter.webmvc)
+    api(libs.jspecify)
 
     // 선택 의존성. 앱의 classpath에 있을 때만 활성화한다.
     compileOnly(platform(libs.spring.boot.dependencies))
