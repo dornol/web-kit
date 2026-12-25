@@ -283,6 +283,21 @@ The query string is off by default. With `web-kit.logging.include-query=true`, t
 
 Secrets in the path itself, such as `/reset/{token}`, are not masked. Exclude such paths.
 
+### Calls to other servers
+
+Set `web-kit.client-logging.enabled=true` to log one line per call as well:
+
+```text
+Call GET https://pay.example.com/v1/charges 200 120ms
+Call GET https://pay.example.com/v1/charges failed 2003ms error=HttpTimeoutException
+```
+
+- It needs `spring-boot-starter-restclient` and covers clients made with the injected `RestClient.Builder` or `RestTemplateBuilder`, not `RestClient.create()`.
+- Failed calls and those slower than `web-kit.client-logging.slow-threshold` are logged as `WARN`. The time ends when the headers of the response arrive.
+- The query string, bodies and headers are never logged.
+- Some services have a secret in the path, such as the webhooks of Slack. List their hosts in `web-kit.client-logging.exclude-hosts`.
+- Request bodies are held in memory while they are sent, which matters for large uploads.
+
 ## OpenAPI documentation
 
 With [springdoc](https://springdoc.org), web-kit adds the error responses to the API document. Add springdoc yourself, in the version for your Spring Boot version:
@@ -478,6 +493,9 @@ web-kit.error.INSUFFICIENT_BALANCE=잔액이 부족합니다
 | `web-kit.logging.include-query` | `false` | Logs the query string, with sensitive values masked |
 | `web-kit.logging.masked-params` | | Parameters to mask in addition to the built-in ones |
 | `web-kit.logging.include-user` | `false` | Logs the name of the authenticated user |
+| `web-kit.client-logging.enabled` | `false` | Logs one line per call to another server |
+| `web-kit.client-logging.slow-threshold` | `1s` | Slower calls are logged as `WARN` |
+| `web-kit.client-logging.exclude-hosts` | | Hosts whose calls are not logged |
 | `web-kit.guard.idempotency.store` | `redis` | `redis`, or `memory` for development |
 | `web-kit.guard.idempotency.ttl` | `24h` | How long responses are kept |
 | `web-kit.guard.idempotency.in-progress-ttl` | `5m` | When a request without a result counts as lost |

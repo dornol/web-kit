@@ -23,7 +23,8 @@ import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.boot.test.web.server.LocalServerPort;
 
 /** Uses web-kit like an application does, with all features turned on together. */
-@SpringBootTest(webEnvironment = WebEnvironment.RANDOM_PORT, properties = "shop.export-duration=1s")
+@SpringBootTest(webEnvironment = WebEnvironment.RANDOM_PORT, properties = {"shop.export-duration=1s",
+        "shop.delivery-check-interval=2s"})
 @ExtendWith(OutputCaptureExtension.class)
 class ShopApplicationTest {
 
@@ -119,6 +120,25 @@ class ShopApplicationTest {
                 .containsPattern(traceId + ".*GET /orders/export 503 \\d+ms user=admin code=SERVICE_UNAVAILABLE");
         assertThat(get("admin", "/actuator/metrics/web-kit.errors?tag=code:SERVICE_UNAVAILABLE").statusCode())
                 .isEqualTo(200);
+    }
+
+    @Test
+    void failureOfAnotherServerIsNotOurs(CapturedOutput output) throws Exception {
+        String location = order("pen", 1).headers().firstValue("Location").orElseThrow();
+
+        assertProblem(get("kim", location + "/delivery"), 502, "BAD_GATEWAY");
+
+        assertThat(output).containsPattern("Call GET http://localhost:9/deliveries/\\d+ failed \\d+ms")
+                .contains("ALERT GET " + location + "/delivery failed with BAD_GATEWAY");
+    }
+
+    @Test
+    void failedTaskIsReported(CapturedOutput output) throws Exception {
+        for (int i = 0; i < 50 && !output.getAll().contains("DeliveryClient.check failed with"); i++) {
+            Thread.sleep(100);
+        }
+        assertThat(output.getAll()).contains("ALERT com.example.shop.web.DeliveryClient.check failed with "
+                + "org.springframework.web.client.ResourceAccessException");
     }
 
     @Test

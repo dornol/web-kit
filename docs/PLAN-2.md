@@ -14,6 +14,7 @@
 | 4    | 중복 요청 방지        | `mvc.guard`   | `@Idempotent`를 붙인 API       |
 | 5    | 외부 호출 실패, 정렬  | `mvc` (기존)  | 자동                           |
 | 6    | 백그라운드 에러 알림  | `mvc.task`    | `TaskErrorReporter` 빈         |
+| 7    | 외부 호출 로깅        | `mvc.logging` | `web-kit.client-logging.enabled=true` |
 
 1번이 요청에 남기는 에러 `code`를 2번이 쓰므로 이 순서로 한다. 단계마다 테스트와 README를 함께 끝낸다.
 
@@ -165,6 +166,10 @@ Spring Data의 `PropertyReferenceException`은 400이다. `@Query`에 붙인 잘
 - Spring은 `AsyncConfigurer`를 하나만 허용한다. 앱에 있으면 등록하지 않고, 앱이 web-kit의 `AsyncUncaughtExceptionHandler`를 가져다 쓴다.
 - `@Async`의 인자는 넘기지 않는다. 개인정보가 들어 있을 수 있다.
 
+## 7. 외부 호출 로깅
+
+Boot의 `RestClientCustomizer`, `RestTemplateCustomizer`로 인터셉터를 넣어 호출마다 한 줄을 남긴다. 쿼리 문자열에는 API 키가 흔히 들어가므로 설정으로도 켤 수 없게 한다. 경로에 비밀값이 있는 서비스는 호스트 단위로 제외한다.
+
 
 ## 하지 않는 것
 
@@ -183,5 +188,6 @@ Spring Data의 `PropertyReferenceException`은 400이다. `@Query`에 붙인 잘
 - [x] 다른 사용자의 저장된 응답을 받을 수 없다
 - [x] 외부 서버가 죽으면 502, 느리면 504이고 상대 서버의 응답 내용이 나가지 않는다
 - [x] 스케줄 작업이 실패하면 알리고, 다음 실행은 그대로 돈다
+- [x] 외부 호출 로그에 쿼리 문자열이 나오지 않는다
 - [x] 새 기능을 켜지 않은 앱의 동작과 필수 의존성이 그대로다
 - [x] Boot 4.0, 4.1, 4.2에서 테스트 통과

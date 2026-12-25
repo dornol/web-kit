@@ -22,10 +22,12 @@ class OrderController {
 
     private final OrderService orders;
     private final OrderExporter exporter;
+    private final DeliveryClient deliveries;
 
-    OrderController(OrderService orders, OrderExporter exporter) {
+    OrderController(OrderService orders, OrderExporter exporter, DeliveryClient deliveries) {
         this.orders = orders;
         this.exporter = exporter;
+        this.deliveries = deliveries;
     }
 
     @ApiErrors(type = OrderError.class, codes = {"PRODUCT_NOT_FOUND", "OUT_OF_STOCK"})
@@ -39,6 +41,13 @@ class OrderController {
     @GetMapping("/orders/{id}")
     Order find(@PathVariable long id, Principal user) {
         return orders.find(id, user.getName());
+    }
+
+    /** The server of the delivery company is down, which is answered with 502 and not with 500. */
+    @ApiErrors(type = OrderError.class, codes = {"ORDER_NOT_FOUND", "NOT_YOUR_ORDER"})
+    @GetMapping("/orders/{id}/delivery")
+    DeliveryClient.Delivery delivery(@PathVariable long id, Principal user) {
+        return deliveries.find(orders.find(id, user.getName()).id());
     }
 
     /** Sending it again with the same Idempotency-Key returns the first receipt instead of ALREADY_PAID. */

@@ -50,6 +50,23 @@
       "defaultValue": false
     },
     {
+      "name": "web-kit.client-logging.enabled",
+      "type": "java.lang.Boolean",
+      "description": "Whether to log one line per call to another server.",
+      "defaultValue": false
+    },
+    {
+      "name": "web-kit.client-logging.slow-threshold",
+      "type": "java.time.Duration",
+      "description": "Calls that take longer are logged as warnings.",
+      "defaultValue": "1s"
+    },
+    {
+      "name": "web-kit.client-logging.exclude-hosts",
+      "type": "java.util.List<java.lang.String>",
+      "description": "Hosts whose calls are not logged."
+    },
+    {
       "name": "web-kit.guard.idempotency.store",
       "type": "java.lang.String",
       "description": "Where responses are kept: \"redis\", or \"memory\" for development with a single server.",

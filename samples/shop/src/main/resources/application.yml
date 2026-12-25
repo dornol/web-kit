@@ -4,6 +4,10 @@ server:
 spring:
   application:
     name: shop
+  http:
+    clients:
+      connect-timeout: 1s
+      read-timeout: 2s
   messages:
     # Otherwise an English request gets Korean texts on a Korean server.
     fallback-to-system-locale: false
@@ -12,6 +16,8 @@ web-kit:
   logging:
     enabled: true
     include-user: true
+  client-logging:
+    enabled: true
   guard:
     idempotency:
       # Works with a single server only. See application-redis.yml.
@@ -33,3 +39,6 @@ management:
 
 shop:
   export-duration: 3s
+  # Nothing listens here, to show what happens when another server is down.
+  delivery-url: http://localhost:9
+  delivery-check-interval: 1m

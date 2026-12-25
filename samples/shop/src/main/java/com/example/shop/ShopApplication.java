@@ -5,10 +5,12 @@ import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
 import org.springframework.context.annotation.Bean;
 import org.springframework.resilience.annotation.EnableResilientMethods;
+import org.springframework.scheduling.annotation.EnableScheduling;
 
 /** {@code @EnableResilientMethods} turns on {@code @ConcurrencyLimit}, which Spring Boot does not do itself. */
 @SpringBootApplication
 @EnableResilientMethods
+@EnableScheduling
 public class ShopApplication {
 
     public static void main(String[] args) {

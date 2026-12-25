@@ -16,7 +16,8 @@ Orders and payments with every feature of web-kit turned on. It keeps its data i
 | `web/OrderController` | `@ApiErrors` and `@Idempotent` |
 | `web/OrderExporter` | `@ConcurrencyLimit` |
 | `web/SecurityConfiguration` | 401 and 403 responses |
-| `web/AlertingErrorReporter` | Alerts for 5xx |
+| `web/DeliveryClient` | 502 when another server is down, logged calls, a failing `@Scheduled` method |
+| `web/AlertingErrorReporter` | Alerts for 5xx and failed tasks |
 | `ApiDocsTest` | Finding typos in `@ApiErrors` |
 | `application*.yml`, `messages*.properties` | Settings and translations |
 

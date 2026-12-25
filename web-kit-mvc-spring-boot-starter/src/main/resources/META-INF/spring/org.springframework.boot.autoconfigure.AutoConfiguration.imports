@@ -1,5 +1,6 @@
 io.github.dornol.webkit.mvc.WebKitMvcAutoConfiguration
 io.github.dornol.webkit.mvc.logging.RequestLoggingAutoConfiguration
+io.github.dornol.webkit.mvc.logging.ClientLoggingAutoConfiguration
 io.github.dornol.webkit.mvc.task.TaskErrorAutoConfiguration
 io.github.dornol.webkit.mvc.openapi.OpenApiErrorsAutoConfiguration
 io.github.dornol.webkit.mvc.guard.IdempotencyAutoConfiguration

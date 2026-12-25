@@ -28,6 +28,10 @@ Authorization: Basic kim pw
 GET http://localhost:8080/orders/1
 Authorization: Basic lee pw
 
+### 502 택배사 서버가 죽어 있다. 로그에 외부 호출 한 줄이 남는다
+GET http://localhost:8080/orders/1/delivery
+Authorization: Basic kim pw
+
 ### 401 로그인하지 않음
 GET http://localhost:8080/orders/1
 
