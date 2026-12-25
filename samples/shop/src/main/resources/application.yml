@@ -1,0 +1,35 @@
+server:
+  address: 127.0.0.1
+
+spring:
+  application:
+    name: shop
+  messages:
+    # Otherwise an English request gets Korean texts on a Korean server.
+    fallback-to-system-locale: false
+
+web-kit:
+  logging:
+    enabled: true
+    include-user: true
+  guard:
+    idempotency:
+      # Works with a single server only. See application-redis.yml.
+      store: memory
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health, metrics
+  health:
+    redis:
+      enabled: false
+  # The tracing starter would send metrics to a collector on this machine.
+  otlp:
+    metrics:
+      export:
+        enabled: false
+
+shop:
+  export-duration: 3s

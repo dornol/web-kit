@@ -4,18 +4,9 @@ plugins {
 
 description = "Spring MVC starter that unifies error responses as ProblemDetail"
 
-// -PtestBootVersion=4.2.1 로 테스트에 쓰는 Boot 버전만 바꾼다. 컴파일은 항상 카탈로그 버전으로 한다.
-val testBootVersion = providers.gradleProperty("testBootVersion").orElse(libs.versions.spring.boot)
-val testBootBom = "org.springframework.boot:spring-boot-dependencies:${testBootVersion.get()}"
-
-// springdoc은 Boot 버전마다 맞는 버전이 다르다.
-val testSpringdocVersion = testBootVersion.zip(libs.versions.springdoc) { boot, default ->
-    when {
-        boot.startsWith("4.1.") -> "3.2.0" // 3.2.1은 Boot 4.2 기준이다
-        boot.startsWith("4.2.") -> "3.3.1"
-        else -> default
-    }
-}
+val testBootVersion: String by rootProject.extra
+val testSpringdocVersion: String by rootProject.extra
+val testBootBom = "org.springframework.boot:spring-boot-dependencies:$testBootVersion"
 
 dependencies {
     api(project(":web-kit-core"))
@@ -56,7 +47,7 @@ testing {
                 implementation("org.springframework:spring-tx")
                 implementation("org.springframework.boot:spring-boot-starter-data-redis")
                 implementation("org.testcontainers:testcontainers-junit-jupiter")
-                implementation("org.springdoc:springdoc-openapi-starter-webmvc-ui:${testSpringdocVersion.get()}")
+                implementation("org.springdoc:springdoc-openapi-starter-webmvc-ui:$testSpringdocVersion")
                 runtimeOnly("org.junit.platform:junit-platform-launcher")
             }
         }
@@ -68,7 +59,7 @@ tasks.withType<JavaCompile>().configureEach {
 }
 
 tasks.withType<Test>().configureEach {
-    systemProperty("webkit.test.boot-version", testBootVersion.get())
+    systemProperty("webkit.test.boot-version", testBootVersion)
 }
 
 tasks.check {

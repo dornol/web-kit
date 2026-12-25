@@ -1,3 +1,15 @@
+// -PtestBootVersion=4.2.1 로 테스트와 샘플에 쓰는 Boot 버전만 바꾼다. 컴파일은 항상 카탈로그 버전으로 한다.
+val testBootVersion by extra(providers.gradleProperty("testBootVersion").getOrElse(libs.versions.spring.boot.get()))
+
+// springdoc은 Boot 버전마다 맞는 버전이 다르다.
+val testSpringdocVersion by extra(
+    when {
+        testBootVersion.startsWith("4.1.") -> "3.2.0" // 3.2.1은 Boot 4.2 기준이다
+        testBootVersion.startsWith("4.2.") -> "3.3.1"
+        else -> libs.versions.springdoc.get()
+    }
+)
+
 allprojects {
     group = "io.github.dornol"
     version = "0.1.0"

@@ -42,6 +42,8 @@ The starter configures itself. Validation, `spring-tx` and Spring Security are o
 
 ## Quick start
 
+[`samples/shop`](samples/shop) is a small application that uses every feature described here.
+
 Define errors in the domain and throw them. `web-kit-core` knows nothing about HTTP or Spring.
 
 ```java
@@ -396,9 +398,10 @@ web-kit.error.INSUFFICIENT_BALANCE=잔액이 부족합니다
 ```bash
 ./gradlew build                            # compile and test with Boot 4.0
 ./gradlew build -PtestBootVersion=4.2.1    # test with another Boot version
+./gradlew :samples:shop:bootRun            # run the sample
 ```
 
-`docs/PLAN.md` describes the design (in Korean).
+`docs/PLAN.md` and `docs/PLAN-2.md` describe the design (in Korean).
 
 ## License
 
