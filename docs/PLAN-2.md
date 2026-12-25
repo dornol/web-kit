@@ -106,9 +106,12 @@ OrderResponse order(@Valid @RequestBody OrderRequest request) { ... }
 ```
 
 - `type`은 `ErrorCode`를 구현한 enum이다. `codes`를 생략하면 전부 넣는다.
+- `codes`에는 응답에 나가는 `code()` 값을 적는다. enum이 여럿이면 애노테이션을 반복한다.
+- 앱이 `@ApiResponse`로 직접 적은 400, 500은 건드리지 않는다.
+- 앱이 예외 처리기를 교체하면 응답 모양이 달라질 수 있으므로 문서에도 넣지 않는다.
 - 없는 이름을 적으면 문서를 만들 때 실패한다. 오타가 조용히 묻히지 않는다.
 - 같은 status의 에러가 여럿이면 응답 하나에 예시를 여러 개 넣는다.
-- springdoc은 Boot 버전마다 맞는 버전이 다르다. `compileOnly`로 두고 앱이 버전을 고른다.
+- springdoc은 Boot 버전마다 맞는 버전이 다르다. `compileOnly`로 두고 앱이 버전을 고른다. Boot 4.0은 3.0.3, 4.1은 3.2.0, 4.2는 3.3.1로 테스트한다. 3.2.1은 Boot 4.2 기준이라 4.1에서 쓰면 버전이 섞인다.
 
 ## 4. 중복 요청 방지
 

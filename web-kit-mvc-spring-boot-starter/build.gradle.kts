@@ -8,6 +8,15 @@ description = "Spring MVC starter that unifies error responses as ProblemDetail"
 val testBootVersion = providers.gradleProperty("testBootVersion").orElse(libs.versions.spring.boot)
 val testBootBom = "org.springframework.boot:spring-boot-dependencies:${testBootVersion.get()}"
 
+// springdoc은 Boot 버전마다 맞는 버전이 다르다.
+val testSpringdocVersion = testBootVersion.zip(libs.versions.springdoc) { boot, default ->
+    when {
+        boot.startsWith("4.1.") -> "3.2.0" // 3.2.1은 Boot 4.2 기준이다
+        boot.startsWith("4.2.") -> "3.3.1"
+        else -> default
+    }
+}
+
 dependencies {
     api(project(":web-kit-core"))
     api(libs.spring.boot.starter.webmvc)
@@ -18,6 +27,7 @@ dependencies {
     compileOnly("org.springframework:spring-tx")
     compileOnly("io.micrometer:micrometer-core")
     compileOnly("jakarta.validation:jakarta.validation-api")
+    compileOnly(libs.springdoc.webmvc.api)
     compileOnly("org.springframework.security:spring-security-web")
     compileOnly("org.springframework.security:spring-security-oauth2-resource-server")
 
@@ -43,6 +53,7 @@ testing {
                 implementation("io.micrometer:micrometer-core")
                 implementation("org.springframework.security:spring-security-test")
                 implementation("org.springframework:spring-tx")
+                implementation("org.springdoc:springdoc-openapi-starter-webmvc-ui:${testSpringdocVersion.get()}")
                 runtimeOnly("org.junit.platform:junit-platform-launcher")
             }
         }

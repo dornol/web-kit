@@ -246,6 +246,43 @@ The query string is off by default. With `web-kit.logging.include-query=true`, t
 
 Secrets in the path itself, such as `/reset/{token}`, are not masked. Exclude such paths.
 
+## OpenAPI documentation
+
+With [springdoc](https://springdoc.org), web-kit adds the error responses to the API document. Add springdoc yourself, in the version for your Spring Boot version:
+
+| Spring Boot | springdoc |
+| --- | --- |
+| 4.0 | 3.0.3 |
+| 4.1 | 3.2.0 |
+| 4.2 | 3.3.1 |
+
+springdoc 3.2.1 is built for Spring Boot 4.2. With Boot 4.1 and Gradle's `platform`, it mixes both versions and the application may not start.
+
+### The document is closed by default
+
+springdoc serves `/v3/api-docs` and the Swagger UI to everyone. web-kit turns both off unless you set `springdoc.api-docs.enabled`. Open them only where you need them, for example in `application-local.yml`:
+
+```yaml
+springdoc:
+  api-docs:
+    enabled: true
+```
+
+Set it in a configuration file, an environment variable or on the command line. `@PropertySource` is read too late.
+
+### What is added
+
+- 500 for every operation, and 400 with `VALIDATION_FAILED` for operations with validated parameters
+- the errors you list with `@ApiErrors`, as examples of their status
+
+```java
+@ApiErrors(type = StockError.class, codes = {"OUT_OF_STOCK", "PRODUCT_NOT_FOUND"})
+@PostMapping("/orders")
+OrderResponse order(@Valid @RequestBody OrderRequest request) { ... }
+```
+
+Without `codes`, all codes of the enum are listed. Repeat the annotation for several enums. A code that does not exist makes `/v3/api-docs` fail, and the log names it. A 400 or 500 response that you describe with `@ApiResponse` is left alone.
+
 ## Messages and languages
 
 The fixed texts are built in for English and Korean; other languages get English. The language comes from the `LocaleResolver` of the application, by default the `Accept-Language` header.
