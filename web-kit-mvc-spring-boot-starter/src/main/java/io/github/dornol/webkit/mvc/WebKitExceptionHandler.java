@@ -86,9 +86,12 @@ class WebKitExceptionHandler extends ResponseEntityExceptionHandler {
                 return respond(ex, mapping.body(), new HttpHeaders(), status, request, mapping.logStackTrace());
             }
         }
-        // A call that @ConcurrencyLimit rejects means that the server is busy, not broken.
-        HttpStatus status = ex instanceof InvocationRejectedException
-                ? HttpStatus.SERVICE_UNAVAILABLE : HttpStatus.INTERNAL_SERVER_ERROR;
+        HttpStatus status = RemoteCallErrors.status(ex);
+        if (status == null) {
+            // A call that @ConcurrencyLimit rejects means that the server is busy, not broken.
+            status = ex instanceof InvocationRejectedException
+                    ? HttpStatus.SERVICE_UNAVAILABLE : HttpStatus.INTERNAL_SERVER_ERROR;
+        }
         return handleExceptionInternal(ex, ProblemDetail.forStatus(status), new HttpHeaders(), status, request);
     }
 

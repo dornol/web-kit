@@ -24,6 +24,7 @@ import org.springframework.context.ApplicationContext;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.data.core.PropertyReferenceException;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.core.AuthenticationException;
 import org.springframework.security.oauth2.server.resource.web.BearerTokenAuthenticationEntryPoint;
@@ -106,6 +107,16 @@ public final class WebKitMvcAutoConfiguration {
         @Bean
         DataAccessExceptionMapper webKitDataAccessExceptionMapper(WebKitMessages messages) {
             return new DataAccessExceptionMapper(messages);
+        }
+    }
+
+    @Configuration(proxyBeanMethods = false)
+    @ConditionalOnClass(PropertyReferenceException.class)
+    static class SpringDataConfiguration {
+
+        @Bean
+        UnknownPropertyMapper webKitUnknownPropertyMapper(WebKitMessages messages) {
+            return new UnknownPropertyMapper(messages);
         }
     }
 

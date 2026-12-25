@@ -118,6 +118,8 @@ throw new BusinessException(StockError.OUT_OF_STOCK)
 | `BusinessException` | From `ErrorType` | `ErrorCode.code()` | `ErrorCode.message()` |
 | Validation failures | 400 | `VALIDATION_FAILED` | Fixed text, plus `errors` |
 | `OptimisticLockingFailureException`, `DataIntegrityViolationException` | 409 | `CONFLICT` | Fixed text |
+| `PropertyReferenceException` from Spring Data, such as an unknown field in `?sort=` | 400 | `BAD_REQUEST` | Fixed text |
+| `RestClient`, `RestTemplate`: [another server failed](#calls-to-other-servers) | 502, 504 | `BAD_GATEWAY`, `GATEWAY_TIMEOUT` | Fixed text |
 | `InvocationRejectedException` from `@ConcurrencyLimit` | 503 | `SERVICE_UNAVAILABLE` | Fixed text |
 | Exceptions with `@ResponseStatus` | From the annotation | [By status](#default-codes) | 4xx: the reason, 5xx: fixed text |
 | Spring MVC exceptions (404, 405, malformed JSON, ...) | Spring's default | [By status](#default-codes) | 4xx: Spring's text, 5xx: fixed text |
@@ -130,6 +132,7 @@ Good to know:
 
 - Only the outermost exception counts. A `BusinessException` wrapped in another exception is answered with 500.
 - `ConstraintViolationException` is always 400, even when a service was called with wrong values because of a server bug.
+- Unknown sort fields are only recognized for the built-in and derived methods of repositories. With `@Query` they stay 500, because they look the same as a mistake in the query.
 - Errors outside Spring MVC arrive at `/error`, where browsers that ask for HTML still get the error page of Spring Boot.
 - Requests that the servlet container rejects itself, such as malformed HTTP, are not converted.
 
@@ -151,6 +154,20 @@ Good to know:
 Add `spring-boot-starter-validation` to the application. Without it, Spring ignores `@Valid`.
 
 Malformed JSON and missing or mistyped request parameters fail before validation. They are answered with `BAD_REQUEST` and have no `errors`.
+
+### Calls to other servers
+
+When a call with `RestClient`, `RestTemplate` or an `@HttpExchange` client based on them fails, the response tells whether another server is to blame:
+
+| Failure | Status |
+| --- | --- |
+| Timeout | 504 `GATEWAY_TIMEOUT` |
+| No connection, broken connection, 5xx from the other server | 502 `BAD_GATEWAY` |
+| 4xx from the other server, or JSON that does not fit the class | 500 `INTERNAL_ERROR` |
+
+A 4xx usually means that your request was wrong. If it has a meaning for the user, such as a declined card, catch it and throw a `BusinessException`. With the HTTP client of the JDK, a timeout while the body is being read is answered with 502. `WebClient` is not covered.
+
+Set timeouts, for example with `spring.http.clients.connect-timeout` and `spring.http.clients.read-timeout`. Without them a call may wait very long.
 
 ### Default codes
 
@@ -422,6 +439,7 @@ web-kit.error.INSUFFICIENT_BALANCE=잔액이 부족합니다
 | `web-kit.error.<code>` | `BusinessException`. Falls back to `ErrorCode.message()`. |
 | `web-kit.detail.validation-failed` | Validation failures |
 | `web-kit.detail.conflict` | Data conflicts |
+| `web-kit.detail.unknown-property` | Unknown fields, such as in `?sort=` |
 | `web-kit.detail.server-error` | 5xx |
 | `web-kit.detail.unauthorized` | 401 from Spring Security |
 | `web-kit.detail.forbidden` | 403 from Spring Security |

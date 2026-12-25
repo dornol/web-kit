@@ -22,6 +22,7 @@ class MissingDependencyTest {
         runner.run(context -> assertThat(context).hasNotFailed()
                 .hasBean("webKitConstraintViolationMapper")
                 .hasBean("webKitDataAccessExceptionMapper")
+                .hasBean("webKitUnknownPropertyMapper")
                 .hasBean("webKitErrorMetrics")
                 .hasBean("webKitSecurityFilterExceptions")
                 .hasSingleBean(ProblemAuthenticationEntryPoint.class)
@@ -32,6 +33,7 @@ class MissingDependencyTest {
     @ParameterizedTest
     @CsvSource({"jakarta.validation, webKitConstraintViolationMapper",
             "org.springframework.dao, webKitDataAccessExceptionMapper",
+            "org.springframework.data, webKitUnknownPropertyMapper",
             "io.micrometer.core, webKitErrorMetrics",
             "org.springframework.security, webKitSecurityFilterExceptions",
             "org.springframework.security, webKitAuthenticationEntryPoint",

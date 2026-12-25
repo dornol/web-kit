@@ -12,6 +12,7 @@
 | 2    | 요청 로깅             | `mvc.logging` | `web-kit.logging.enabled=true` |
 | 3    | OpenAPI 에러 문서화   | `mvc.openapi` | springdoc                      |
 | 4    | 중복 요청 방지        | `mvc.guard`   | `@Idempotent`를 붙인 API       |
+| 5    | 외부 호출 실패, 정렬  | `mvc` (기존)  | 자동                           |
 
 1번이 요청에 남기는 에러 `code`를 2번이 쓰므로 이 순서로 한다. 단계마다 테스트와 README를 함께 끝낸다.
 
@@ -144,6 +145,18 @@ PaymentResponse pay(@RequestBody PaymentRequest request) { ... }
 
 **완전한 보장은 아니다.** 업무 처리를 커밋한 직후 응답을 저장하기 전에 서버가 죽으면, 만료 뒤의 재시도가 한 번 더 처리될 수 있다. 결제처럼 중요한 업무는 DB unique 제약을 함께 둔다.
 
+## 5. 외부 호출 실패와 잘못된 정렬
+
+`RestClient`, `RestTemplate`의 실패를 우리 서버의 버그와 구분한다.
+
+- 시간 초과는 504, 연결 실패와 상대 서버의 5xx는 502다.
+- 상대 서버의 4xx는 500으로 둔다. 우리가 요청을 잘못 만든 경우가 많다. 의미 있는 4xx는 앱이 `BusinessException`으로 바꾼다.
+- 응답 본문을 읽다가 끊기면 `ResourceAccessException`이 아니므로 원인이 네트워크 `IOException`인지 본다. JDK 클라이언트는 이때 시간 초과를 구분해 주지 않아 502가 된다.
+- `WebClient`는 다루지 않는다.
+
+Spring Data의 `PropertyReferenceException`은 400이다. `@Query`에 붙인 잘못된 정렬은 쿼리를 잘못 쓴 것과 구분할 수 없어 500으로 둔다.
+
+
 ## 하지 않는 것
 
 - 요청·응답 본문 로깅
@@ -159,5 +172,6 @@ PaymentResponse pay(@RequestBody PaymentRequest request) { ... }
 - [x] 설정이 없으면 `/v3/api-docs`가 404이고, 앱이 켜면 에러 응답이 문서에 나온다
 - [x] 같은 키로 동시에 보낸 요청 중 하나만 처리된다
 - [x] 다른 사용자의 저장된 응답을 받을 수 없다
+- [x] 외부 서버가 죽으면 502, 느리면 504이고 상대 서버의 응답 내용이 나가지 않는다
 - [x] 새 기능을 켜지 않은 앱의 동작과 필수 의존성이 그대로다
 - [x] Boot 4.0, 4.1, 4.2에서 테스트 통과
