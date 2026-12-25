@@ -28,6 +28,7 @@ dependencies {
     compileOnly("io.micrometer:micrometer-core")
     compileOnly("jakarta.validation:jakarta.validation-api")
     compileOnly(libs.springdoc.webmvc.api)
+    compileOnly("org.springframework.data:spring-data-redis")
     compileOnly("org.springframework.security:spring-security-web")
     compileOnly("org.springframework.security:spring-security-oauth2-resource-server")
 
@@ -53,6 +54,8 @@ testing {
                 implementation("io.micrometer:micrometer-core")
                 implementation("org.springframework.security:spring-security-test")
                 implementation("org.springframework:spring-tx")
+                implementation("org.springframework.boot:spring-boot-starter-data-redis")
+                implementation("org.testcontainers:testcontainers-junit-jupiter")
                 implementation("org.springdoc:springdoc-openapi-starter-webmvc-ui:${testSpringdocVersion.get()}")
                 runtimeOnly("org.junit.platform:junit-platform-launcher")
             }

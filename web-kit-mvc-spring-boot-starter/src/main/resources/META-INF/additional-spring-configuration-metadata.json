@@ -48,6 +48,24 @@
       "type": "java.lang.Boolean",
       "description": "Whether to log the name of the authenticated user.",
       "defaultValue": false
+    },
+    {
+      "name": "web-kit.guard.idempotency.store",
+      "type": "java.lang.String",
+      "description": "Where responses are kept: \"redis\", or \"memory\" for development with a single server.",
+      "defaultValue": "redis"
+    },
+    {
+      "name": "web-kit.guard.idempotency.ttl",
+      "type": "java.time.Duration",
+      "description": "How long responses are kept.",
+      "defaultValue": "24h"
+    },
+    {
+      "name": "web-kit.guard.idempotency.in-progress-ttl",
+      "type": "java.time.Duration",
+      "description": "After which time a request without a result counts as lost and may be repeated.",
+      "defaultValue": "5m"
     }
   ]
 }

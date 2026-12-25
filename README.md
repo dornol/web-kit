@@ -283,6 +283,54 @@ OrderResponse order(@Valid @RequestBody OrderRequest request) { ... }
 
 Without `codes`, all codes of the enum are listed. Repeat the annotation for several enums. A code that does not exist makes `/v3/api-docs` fail, and the log names it. A 400 or 500 response that you describe with `@ApiResponse` is left alone.
 
+## Idempotent requests
+
+`@Idempotent` keeps a double click or a retry from paying twice:
+
+```java
+@Idempotent
+@PostMapping("/payments")
+PaymentResponse pay(@RequestBody PaymentRequest request) { ... }
+```
+
+The client sends an `Idempotency-Key` header, for example a UUID, and the same one again when it repeats the request.
+
+| Situation | Response |
+| --- | --- |
+| New key | The request is processed |
+| Same key and same request | The stored response, with `Idempotency-Replayed: true` |
+| The first request is still running | 409 `IDEMPOTENCY_IN_PROGRESS` |
+| Same key, but another body or query | 422 `IDEMPOTENCY_KEY_REUSED` |
+| No key, or more than 255 characters | 400 `IDEMPOTENCY_KEY_REQUIRED` |
+| The store cannot be reached | 503, and the request is not processed |
+
+- Keys count per user, method and path. Without login, all clients share them, so keys must be hard to guess.
+- Successful responses, redirects and 4xx errors are stored. 5xx, 408, 425 and 429 are not, so the client can try again with the same key.
+- After a stored error such as `VALIDATION_FAILED`, the corrected request needs a new key.
+- Responses are stored with their body for 24 hours. Mind personal data. `Set-Cookie` is not stored.
+- Responses are held in memory until they are complete. Do not use it for streaming or large downloads.
+
+### Store
+
+With `spring-boot-starter-data-redis`, web-kit uses the Redis of the application. Services that share one need different `spring.application.name` values. Set a short timeout too, because the default lets requests wait for up to a minute when Redis is gone:
+
+```yaml
+spring:
+  application:
+    name: payment
+  data:
+    redis:
+      timeout: 1s
+```
+
+For development without Redis, set `web-kit.guard.idempotency.store=memory`. It only works with a single server. For anything else, such as a database, provide an `IdempotencyStore` bean. An application that uses `@Idempotent` without a store does not start.
+
+### Limits
+
+This is not a complete guarantee. If the server dies after the database commit but before the response is stored, a request repeated after `in-progress-ttl` is processed again. The same happens if a request takes longer than that. Protect important data with a unique constraint as well.
+
+With `web-kit.enabled=false`, `@Idempotent` has no effect.
+
 ## Messages and languages
 
 The fixed texts are built in for English and Korean; other languages get English. The language comes from the `LocaleResolver` of the application, by default the `Accept-Language` header.
@@ -320,6 +368,9 @@ web-kit.error.INSUFFICIENT_BALANCE=잔액이 부족합니다
 | `web-kit.logging.include-query` | `false` | Logs the query string, with sensitive values masked |
 | `web-kit.logging.masked-params` | | Parameters to mask in addition to the built-in ones |
 | `web-kit.logging.include-user` | `false` | Logs the name of the authenticated user |
+| `web-kit.guard.idempotency.store` | `redis` | `redis`, or `memory` for development |
+| `web-kit.guard.idempotency.ttl` | `24h` | How long responses are kept |
+| `web-kit.guard.idempotency.in-progress-ttl` | `5m` | When a request without a result counts as lost |
 
 ## Customizing
 
