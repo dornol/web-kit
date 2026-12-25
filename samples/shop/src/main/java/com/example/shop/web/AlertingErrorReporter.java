@@ -1,9 +1,9 @@
 package com.example.shop.web;
 
-import io.github.dornol.webkit.mvc.ErrorReport;
-import io.github.dornol.webkit.mvc.ErrorReporter;
-import io.github.dornol.webkit.mvc.task.TaskErrorReport;
-import io.github.dornol.webkit.mvc.task.TaskErrorReporter;
+import io.github.dornol.webkit.web.ErrorReport;
+import io.github.dornol.webkit.web.ErrorReporter;
+import io.github.dornol.webkit.web.task.TaskErrorReport;
+import io.github.dornol.webkit.web.task.TaskErrorReporter;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;

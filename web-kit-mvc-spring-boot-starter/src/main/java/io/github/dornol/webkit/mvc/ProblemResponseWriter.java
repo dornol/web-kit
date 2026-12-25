@@ -1,5 +1,7 @@
 package io.github.dornol.webkit.mvc;
 
+import io.github.dornol.webkit.web.internal.Problems;
+import io.github.dornol.webkit.web.internal.WebKitMessages;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
@@ -44,7 +46,7 @@ public final class ProblemResponseWriter {
             Exception exception) throws IOException {
         ProblemDetail problem = ProblemDetail.forStatus(status);
         problem.setDetail(detail(request, status));
-        Problems.complete(problem, status, request);
+        RequestProblems.complete(problem, status, request);
         recorder.record(request, status.value(), Problems.code(problem, status), exception);
 
         if (htmlErrors.isWantedBy(request)) {

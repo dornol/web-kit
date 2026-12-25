@@ -2,6 +2,9 @@ package io.github.dornol.webkit.mvc;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import io.github.dornol.webkit.web.WebKitWebAutoConfiguration;
+import io.github.dornol.webkit.web.internal.ExceptionMapper;
+import io.github.dornol.webkit.web.internal.SecurityFilterExceptions;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.autoconfigure.AutoConfigurations;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
@@ -20,7 +23,8 @@ class WebKitMvcAutoConfigurationTest {
     private final WebApplicationContextRunner runner = new WebApplicationContextRunner()
             .withConfiguration(AutoConfigurations.of(
                     ErrorMvcAutoConfiguration.class, DispatcherServletAutoConfiguration.class,
-                    WebMvcAutoConfiguration.class, WebKitMvcAutoConfiguration.class));
+                    WebMvcAutoConfiguration.class, WebKitWebAutoConfiguration.class,
+                    WebKitMvcAutoConfiguration.class));
 
     @Test
     void registersHandlerWithoutOptionalBeans() {
@@ -69,14 +73,16 @@ class WebKitMvcAutoConfigurationTest {
     @Test
     void startsWithoutErrorAutoConfigurationOfBoot() {
         new WebApplicationContextRunner().withConfiguration(AutoConfigurations.of(
-                        WebMvcAutoConfiguration.class, WebKitMvcAutoConfiguration.class))
+                        WebMvcAutoConfiguration.class, WebKitWebAutoConfiguration.class,
+                    WebKitMvcAutoConfiguration.class))
                 .run(context -> assertThat(context).hasNotFailed());
     }
 
     @Test
     void isInactiveOutsideServletApplications() {
         new ApplicationContextRunner()
-                .withConfiguration(AutoConfigurations.of(WebKitMvcAutoConfiguration.class))
+                .withConfiguration(AutoConfigurations.of(WebKitWebAutoConfiguration.class,
+                    WebKitMvcAutoConfiguration.class))
                 .run(context -> assertThat(context).hasNotFailed().doesNotHaveBean(WebKitExceptionHandler.class));
     }
 

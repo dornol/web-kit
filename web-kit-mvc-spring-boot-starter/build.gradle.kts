@@ -9,20 +9,11 @@ val testSpringdocVersion: String by rootProject.extra
 val testBootBom = "org.springframework.boot:spring-boot-dependencies:$testBootVersion"
 
 dependencies {
-    api(project(":web-kit-core"))
+    api(project(":web-kit-web"))
     api(libs.spring.boot.starter.webmvc)
-    api(libs.jspecify)
 
     // 선택 의존성. 앱의 classpath에 있을 때만 활성화한다.
     compileOnly(platform(libs.spring.boot.dependencies))
-    compileOnly("org.springframework:spring-tx")
-    compileOnly("io.micrometer:micrometer-core")
-    compileOnly("jakarta.validation:jakarta.validation-api")
-    compileOnly(libs.springdoc.webmvc.api)
-    compileOnly("org.springframework.boot:spring-boot-restclient")
-    compileOnly("org.springframework:spring-jdbc")
-    compileOnly("org.springframework.data:spring-data-commons")
-    compileOnly("org.springframework.data:spring-data-redis")
     compileOnly("org.springframework.security:spring-security-web")
     compileOnly("org.springframework.security:spring-security-oauth2-resource-server")
 

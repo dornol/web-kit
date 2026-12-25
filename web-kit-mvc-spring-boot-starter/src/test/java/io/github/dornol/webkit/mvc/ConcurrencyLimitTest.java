@@ -3,6 +3,8 @@ package io.github.dornol.webkit.mvc;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 
+import io.github.dornol.webkit.web.ErrorReport;
+import io.github.dornol.webkit.web.ErrorReporter;
 import java.util.List;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CopyOnWriteArrayList;

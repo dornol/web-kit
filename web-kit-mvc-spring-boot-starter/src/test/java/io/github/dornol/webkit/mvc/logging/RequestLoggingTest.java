@@ -53,7 +53,7 @@ class RequestLoggingTest {
     }
 
     private static List<String> lines(CapturedOutput output) {
-        return output.getAll().lines().filter(line -> line.contains("RequestLoggingFilter ") && line.contains(" : ")).toList();
+        return output.getAll().lines().filter(line -> line.contains("RequestLog ") && line.contains(" : ")).toList();
     }
 
     /** The line is written after the response, so wait for it, and then a little for a wrong second one. */

@@ -1,5 +1,7 @@
 package io.github.dornol.webkit.mvc.logging;
 
+import io.github.dornol.webkit.web.internal.RequestLog;
+import io.github.dornol.webkit.web.internal.RequestLoggingProperties;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnBooleanProperty;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnWebApplication;
@@ -26,7 +28,7 @@ public final class RequestLoggingAutoConfiguration {
     @Bean
     FilterRegistrationBean<RequestLoggingFilter> webKitRequestLoggingFilter(RequestLoggingProperties properties) {
         FilterRegistrationBean<RequestLoggingFilter> registration =
-                new FilterRegistrationBean<>(new RequestLoggingFilter(properties));
+                new FilterRegistrationBean<>(new RequestLoggingFilter(new RequestLog(properties)));
         registration.setOrder(RequestLoggingFilter.ORDER);
         return registration;
     }

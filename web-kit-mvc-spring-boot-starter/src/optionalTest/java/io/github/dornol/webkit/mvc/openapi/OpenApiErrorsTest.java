@@ -9,6 +9,7 @@ import com.jayway.jsonpath.JsonPath;
 import io.github.dornol.webkit.core.BusinessException;
 import io.github.dornol.webkit.core.ErrorCode;
 import io.github.dornol.webkit.core.ErrorType;
+import io.github.dornol.webkit.web.openapi.ApiErrors;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Min;

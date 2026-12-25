@@ -7,6 +7,9 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 
 import com.jayway.jsonpath.JsonPath;
+import io.github.dornol.webkit.web.guard.IdempotencyStore;
+import io.github.dornol.webkit.web.guard.IdempotencyStoreAutoConfiguration;
+import io.github.dornol.webkit.web.guard.Idempotent;
 import java.time.Duration;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -39,19 +42,21 @@ class IdempotencyStoreSelectionTest {
     static final AtomicInteger CALLS = new AtomicInteger();
 
     private final WebApplicationContextRunner runner = new WebApplicationContextRunner().withConfiguration(
-            AutoConfigurations.of(IdempotencyAutoConfiguration.class, WebMvcAutoConfiguration.class,
+            AutoConfigurations.of(IdempotencyAutoConfiguration.class,
+                    IdempotencyStoreAutoConfiguration.class, WebMvcAutoConfiguration.class,
                     DataRedisAutoConfiguration.class));
 
     @Test
     void usesRedisByDefault() {
-        runner.run(context -> assertThat(context).hasSingleBean(RedisIdempotencyStore.class));
+        runner.run(context -> assertThat(context).getBean(IdempotencyStore.class)
+                .extracting(IdempotencyStoreSelectionTest::type).isEqualTo("RedisIdempotencyStore"));
     }
 
     @Test
     void usesMemoryOnlyOnRequest() {
         runner.withPropertyValues("web-kit.guard.idempotency.store=memory")
                 .run(context -> assertThat(context).getBean(IdempotencyStore.class)
-                        .isInstanceOf(MemoryIdempotencyStore.class));
+                        .extracting(IdempotencyStoreSelectionTest::type).isEqualTo("MemoryIdempotencyStore"));
     }
 
     @Test
@@ -63,7 +68,7 @@ class IdempotencyStoreSelectionTest {
                 .hasMessageContaining("needs the table web_kit_idempotency"));
         database.withBean(TableInitializer.class)
                 .run(context -> assertThat(context).hasNotFailed().getBean(IdempotencyStore.class)
-                        .isInstanceOf(JdbcIdempotencyStore.class));
+                        .extracting(IdempotencyStoreSelectionTest::type).isEqualTo("JdbcIdempotencyStore"));
     }
 
     @Test
@@ -135,6 +140,11 @@ class IdempotencyStoreSelectionTest {
             assertThat(response.getContentAsString()).isEqualTo("1");
             assertThat(output).contains("Could not store the response of an idempotent request");
         }
+    }
+
+    /** The classes are not visible here. */
+    private static String type(IdempotencyStore store) {
+        return store.getClass().getSimpleName();
     }
 
     /** Stands for Flyway or Liquibase. */

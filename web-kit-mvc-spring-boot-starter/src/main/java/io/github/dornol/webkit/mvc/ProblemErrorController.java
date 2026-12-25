@@ -1,6 +1,9 @@
 package io.github.dornol.webkit.mvc;
 
 import io.github.dornol.webkit.core.BusinessException;
+import io.github.dornol.webkit.web.internal.ProblemCodes;
+import io.github.dornol.webkit.web.internal.Problems;
+import io.github.dornol.webkit.web.internal.WebKitMessages;
 import jakarta.servlet.RequestDispatcher;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
@@ -89,7 +92,7 @@ class ProblemErrorController extends BasicErrorController {
         HttpStatus responseStatus = HttpStatus.valueOf(problem.getStatus());
         recorder.record(request, responseStatus.value(), Problems.code(problem, responseStatus), exception);
         return ResponseEntity.status(responseStatus)
-                .contentType(MediaType.APPLICATION_PROBLEM_JSON).body(toMap(problem));
+                .contentType(MediaType.APPLICATION_PROBLEM_JSON).body(Problems.toMap(problem));
     }
 
     private ProblemDetail problem(HttpStatus status, @Nullable Throwable exception, HttpServletRequest request) {
@@ -102,7 +105,7 @@ class ProblemErrorController extends BasicErrorController {
             problem = ProblemDetail.forStatus(status);
             problem.setDetail(Problems.fixedDetail(status, messages));
         }
-        Problems.complete(problem, HttpStatus.valueOf(problem.getStatus()), request);
+        RequestProblems.complete(problem, HttpStatus.valueOf(problem.getStatus()), request);
         return problem;
     }
 
@@ -112,22 +115,5 @@ class ProblemErrorController extends BasicErrorController {
             error = error.getCause();
         }
         return error;
-    }
-
-    /** The overridden method has to return a map. */
-    private static Map<String, @Nullable Object> toMap(ProblemDetail problem) {
-        Map<String, @Nullable Object> body = new LinkedHashMap<>();
-        body.put("title", problem.getTitle());
-        body.put("status", problem.getStatus());
-        if (problem.getDetail() != null) {
-            body.put("detail", problem.getDetail());
-        }
-        if (problem.getInstance() != null) {
-            body.put("instance", problem.getInstance().toString());
-        }
-        if (problem.getProperties() != null) {
-            body.putAll(problem.getProperties());
-        }
-        return body;
     }
 }

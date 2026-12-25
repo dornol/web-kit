@@ -1,5 +1,8 @@
 package io.github.dornol.webkit.mvc.guard;
 
+import io.github.dornol.webkit.web.guard.Idempotent;
+import io.github.dornol.webkit.web.internal.IdempotencyGuard;
+import io.github.dornol.webkit.web.internal.StoredResponse;
 import jakarta.servlet.ReadListener;
 import jakarta.servlet.ServletInputStream;
 import jakarta.servlet.http.HttpServletRequest;
@@ -25,13 +28,9 @@ import org.springframework.web.util.ContentCachingResponseWrapper;
  */
 final class IdempotentExchange {
 
-    /** Belong to the connection or to one client, or are written again for every response. */
-    private static final Set<String> NOT_STORED = Set.of(
-            "set-cookie", "content-type", "content-length", "transfer-encoding", "connection", "date");
-
     private final HttpServletRequestWrapper request;
     private final Response response;
-    private @Nullable Claim claim;
+    private IdempotencyGuard.@Nullable Claim claim;
 
     IdempotentExchange(HttpServletRequest request, HttpServletResponse response) {
         this.request = new HttpServletRequestWrapper(request);
@@ -54,7 +53,7 @@ final class IdempotentExchange {
     }
 
     /** Holds the response back from now on. */
-    void start(Claim claim) {
+    void start(IdempotencyGuard.Claim claim) {
         this.claim = claim;
         response.headersBefore.addAll(lowerCase(response.getHeaderNames()));
         response.buffer = new ContentCachingResponseWrapper((HttpServletResponse) response.getResponse());
@@ -62,7 +61,7 @@ final class IdempotentExchange {
     }
 
     /** The claim of the request, or {@code null} if it does not have to be finished. */
-    @Nullable Claim claim() {
+    IdempotencyGuard.@Nullable Claim claim() {
         return claim;
     }
 
@@ -72,9 +71,7 @@ final class IdempotentExchange {
 
     /** Whether the response is complete here. After sendError, the container creates another one. */
     boolean isStorable() {
-        int status = response.getStatus();
-        boolean temporary = status >= 500 || status == 408 || status == 425 || status == 429;
-        return !temporary && !response.sendErrorCalled;
+        return !IdempotencyGuard.isTemporary(response.getStatus()) && !response.sendErrorCalled;
     }
 
     StoredResponse toStoredResponse(String fingerprint) {
@@ -85,7 +82,7 @@ final class IdempotentExchange {
         for (String name : new HashSet<>(response.getHeaderNames())) {
             String lowerCase = name.toLowerCase(Locale.ROOT);
             // Filters and interceptors in front add their headers to repeated responses themselves.
-            if (!NOT_STORED.contains(lowerCase) && !response.headersBefore.contains(lowerCase)) {
+            if (IdempotencyGuard.isStoredHeader(name) && !response.headersBefore.contains(lowerCase)) {
                 response.getHeaders(name).forEach(value -> headers.add(new StoredResponse.Header(name, value)));
             }
         }
@@ -103,10 +100,6 @@ final class IdempotentExchange {
         List<String> result = new ArrayList<>();
         names.forEach(name -> result.add(name.toLowerCase(Locale.ROOT)));
         return result;
-    }
-
-    /** The right to process a request. {@code mark} is the value in the store. */
-    record Claim(String key, String fingerprint, String mark) {
     }
 
     private static final class Response extends HttpServletResponseWrapper {

@@ -36,7 +36,8 @@ implementation("io.github.dornol:web-kit-mvc-spring-boot-starter")
 | Module | Use it in | Runtime dependencies |
 | --- | --- | --- |
 | `web-kit-core` | Domain code | None |
-| `web-kit-mvc-spring-boot-starter` | The Spring MVC application | `web-kit-core`, `spring-boot-starter-webmvc`, JSpecify |
+| `web-kit-mvc-spring-boot-starter` | The Spring MVC application | `web-kit-web`, `spring-boot-starter-webmvc` |
+| `web-kit-web` | Nowhere. The starter brings it | `web-kit-core`, `spring-boot-starter`, JSpecify |
 
 The starter configures itself. Validation, `spring-tx` and Spring Security are optional and are picked up when present.
 
@@ -119,7 +120,7 @@ throw new BusinessException(StockError.OUT_OF_STOCK)
 | Validation failures | 400 | `VALIDATION_FAILED` | Fixed text, plus `errors` |
 | `OptimisticLockingFailureException`, `DataIntegrityViolationException` | 409 | `CONFLICT` | Fixed text |
 | `PropertyReferenceException` from Spring Data, such as an unknown field in `?sort=` | 400 | `BAD_REQUEST` | Fixed text |
-| `RestClient`, `RestTemplate`: [another server failed](#calls-to-other-servers) | 502, 504 | `BAD_GATEWAY`, `GATEWAY_TIMEOUT` | Fixed text |
+| `RestClient`, `RestTemplate`, `WebClient`: [another server failed](#calls-to-other-servers) | 502, 504 | `BAD_GATEWAY`, `GATEWAY_TIMEOUT` | Fixed text |
 | `InvocationRejectedException` from `@ConcurrencyLimit` | 503 | `SERVICE_UNAVAILABLE` | Fixed text |
 | Exceptions with `@ResponseStatus` | From the annotation | [By status](#default-codes) | 4xx: the reason, 5xx: fixed text |
 | Spring MVC exceptions (404, 405, malformed JSON, ...) | Spring's default | [By status](#default-codes) | 4xx: Spring's text, 5xx: fixed text |
@@ -175,7 +176,7 @@ By default browsers see the JSON as well. If the application renders pages, for 
 
 ### Calls to other servers
 
-When a call with `RestClient`, `RestTemplate` or an `@HttpExchange` client based on them fails, the response tells whether another server is to blame:
+When a call with `RestClient`, `RestTemplate`, `WebClient` or an `@HttpExchange` client based on them fails, the response tells whether another server is to blame:
 
 | Failure | Status |
 | --- | --- |
@@ -183,7 +184,7 @@ When a call with `RestClient`, `RestTemplate` or an `@HttpExchange` client based
 | No connection, broken connection, 5xx from the other server | 502 `BAD_GATEWAY` |
 | 4xx from the other server, or JSON that does not fit the class | 500 `INTERNAL_ERROR` |
 
-A 4xx usually means that your request was wrong. If it has a meaning for the user, such as a declined card, catch it and throw a `BusinessException`. With the HTTP client of the JDK, a timeout while the body is being read is answered with 502. `WebClient` is not covered.
+A 4xx usually means that your request was wrong. If it has a meaning for the user, such as a declined card, catch it and throw a `BusinessException`. With the HTTP client of the JDK, a timeout while the body is being read is answered with 502.
 
 Set timeouts, for example with `spring.http.clients.connect-timeout` and `spring.http.clients.read-timeout`. Without them a call may wait very long.
 
@@ -310,11 +311,12 @@ Call GET https://pay.example.com/v1/charges 200 120ms
 Call GET https://pay.example.com/v1/charges failed 2003ms error=HttpTimeoutException
 ```
 
-- It needs `spring-boot-starter-restclient` and covers clients made with the injected `RestClient.Builder` or `RestTemplateBuilder`, not `RestClient.create()`.
+- It needs `spring-boot-starter-restclient` or `spring-boot-starter-webclient`, and covers clients made with the injected `RestClient.Builder`, `RestTemplateBuilder` or `WebClient.Builder`, not `RestClient.create()`.
+- A `WebClient` call that is given up, for example by `timeout`, is logged as `cancelled`.
 - Failed calls and those slower than `web-kit.client-logging.slow-threshold` are logged as `WARN`. The time ends when the headers of the response arrive.
 - The query string, bodies and headers are never logged.
 - Some services have a secret in the path, such as the webhooks of Slack. List their hosts in `web-kit.client-logging.exclude-hosts`.
-- Request bodies are held in memory while they are sent, which matters for large uploads.
+- With `RestClient` and `RestTemplate`, request bodies are held in memory while they are sent, which matters for large uploads.
 
 ## OpenAPI documentation
 

@@ -2,6 +2,7 @@ package io.github.dornol.webkit.mvc;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import io.github.dornol.webkit.web.WebKitWebAutoConfiguration;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
@@ -15,7 +16,8 @@ class MissingDependencyTest {
 
     private final WebApplicationContextRunner runner = new WebApplicationContextRunner()
             .withConfiguration(AutoConfigurations.of(
-                    WebMvcAutoConfiguration.class, WebKitMvcAutoConfiguration.class));
+                    WebMvcAutoConfiguration.class, WebKitWebAutoConfiguration.class,
+                    WebKitMvcAutoConfiguration.class));
 
     @Test
     void registersEveryIntegrationWhenAllArePresent() {

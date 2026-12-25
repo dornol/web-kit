@@ -3,6 +3,8 @@ package io.github.dornol.webkit.mvc.openapi;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import io.github.dornol.webkit.mvc.WebKitMvcAutoConfiguration;
+import io.github.dornol.webkit.web.WebKitWebAutoConfiguration;
+import io.github.dornol.webkit.web.openapi.OpenApiErrorsAutoConfiguration;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.autoconfigure.AutoConfigurations;
 import org.springframework.boot.test.context.FilteredClassLoader;
@@ -17,7 +19,8 @@ class OpenApiErrorsConditionTest {
     private static final String BEAN = "webKitErrorResponsesCustomizer";
 
     private final WebApplicationContextRunner runner = new WebApplicationContextRunner()
-            .withConfiguration(AutoConfigurations.of(WebMvcAutoConfiguration.class, WebKitMvcAutoConfiguration.class,
+            .withConfiguration(AutoConfigurations.of(WebMvcAutoConfiguration.class, WebKitWebAutoConfiguration.class,
+                    WebKitMvcAutoConfiguration.class,
                     OpenApiErrorsAutoConfiguration.class))
             .withPropertyValues("springdoc.api-docs.enabled=true");
 
