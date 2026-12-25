@@ -10,6 +10,7 @@ import com.jayway.jsonpath.JsonPath;
 import java.time.Duration;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicInteger;
+import javax.sql.DataSource;
 import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -19,6 +20,7 @@ import org.springframework.boot.SpringBootConfiguration;
 import org.springframework.boot.autoconfigure.AutoConfigurations;
 import org.springframework.boot.autoconfigure.EnableAutoConfiguration;
 import org.springframework.boot.data.redis.autoconfigure.DataRedisAutoConfiguration;
+import org.springframework.boot.jdbc.autoconfigure.DataSourceAutoConfiguration;
 import org.springframework.boot.test.context.FilteredClassLoader;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.context.runner.WebApplicationContextRunner;
@@ -27,6 +29,7 @@ import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.boot.webmvc.autoconfigure.WebMvcAutoConfiguration;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.annotation.Import;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RestController;
@@ -49,6 +52,18 @@ class IdempotencyStoreSelectionTest {
         runner.withPropertyValues("web-kit.guard.idempotency.store=memory")
                 .run(context -> assertThat(context).getBean(IdempotencyStore.class)
                         .isInstanceOf(MemoryIdempotencyStore.class));
+    }
+
+    @Test
+    void usesTheDatabaseOnlyOnRequest() {
+        var database = runner.withConfiguration(AutoConfigurations.of(DataSourceAutoConfiguration.class))
+                .withPropertyValues("web-kit.guard.idempotency.store=jdbc", "spring.datasource.name=${random.uuid}");
+
+        database.run(context -> assertThat(context).hasFailed().getFailure()
+                .hasMessageContaining("needs the table web_kit_idempotency"));
+        database.withBean(TableInitializer.class)
+                .run(context -> assertThat(context).hasNotFailed().getBean(IdempotencyStore.class)
+                        .isInstanceOf(JdbcIdempotencyStore.class));
     }
 
     @Test
@@ -119,6 +134,34 @@ class IdempotencyStoreSelectionTest {
             assertThat(response.getStatus()).isEqualTo(200);
             assertThat(response.getContentAsString()).isEqualTo("1");
             assertThat(output).contains("Could not store the response of an idempotent request");
+        }
+    }
+
+    /** Stands for Flyway or Liquibase. */
+    static class TableInitializer {
+
+        TableInitializer(DataSource dataSource) {
+            new JdbcTemplate(dataSource).execute("CREATE TABLE web_kit_idempotency (id varchar(255) PRIMARY KEY, "
+                    + "content text NOT NULL, expires_at bigint NOT NULL)");
+        }
+    }
+
+    @Nested
+    @SpringBootTest(classes = App.class, properties = {"web-kit.guard.idempotency.store=jdbc",
+            "spring.datasource.name=${random.uuid}"})
+    @Import(TableInitializer.class)
+    @AutoConfigureMockMvc(addFilters = true)
+    class Database {
+
+        @Test
+        void repeatedRequestGetsTheStoredResponse(@Autowired MockMvc mvc) throws Exception {
+            CALLS.set(0);
+            for (int i = 0; i < 2; i++) {
+                var response = mvc.perform(post("/count").header("Idempotency-Key", "k")
+                        .with(user("kim")).with(csrf())).andReturn().getResponse();
+                assertThat(response.getContentAsString()).isEqualTo("1");
+                assertThat(response.getHeader("Idempotency-Replayed")).isEqualTo(i == 0 ? null : "true");
+            }
         }
     }
 

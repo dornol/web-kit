@@ -15,6 +15,7 @@
 | 5    | 외부 호출 실패, 정렬  | `mvc` (기존)  | 자동                           |
 | 6    | 백그라운드 에러 알림  | `mvc.task`    | `TaskErrorReporter` 빈         |
 | 7    | 외부 호출 로깅        | `mvc.logging` | `web-kit.client-logging.enabled=true` |
+| 8    | 중복 요청 DB 저장소   | `mvc.guard`   | `web-kit.guard.idempotency.store=jdbc` |
 
 1번이 요청에 남기는 에러 `code`를 2번이 쓰므로 이 순서로 한다. 단계마다 테스트와 README를 함께 끝낸다.
 
@@ -141,7 +142,7 @@ PaymentResponse pay(@RequestBody PaymentRequest request) { ... }
 - 앱의 인터셉터보다 뒤에서 동작한다. 권한을 검사하는 인터셉터를 건너뛰지 않는다.
 - `@Idempotent`를 쓰는데 저장소가 없으면 기동하지 않는다.
 - 저장 기간은 24시간, 처리 중 상태의 만료는 5분이 기본값이다. 서버가 죽어도 키가 영원히 잠기지 않는다.
-- 저장소는 `IdempotencyStore` 인터페이스다. Redis 구현을 제공한다. 메모리 구현은 서버가 한 대인 개발·테스트용이고, `web-kit.guard.idempotency.store=memory`로 직접 골라야만 쓴다.
+- 저장소는 `IdempotencyStore` 인터페이스다. Redis 구현을 제공한다. DB 구현은 8번에 있다. 메모리 구현은 서버가 한 대인 개발·테스트용이고, `web-kit.guard.idempotency.store=memory`로 직접 골라야만 쓴다.
 - 저장소에 연결할 수 없으면 처리하지 않고 503으로 응답한다. 중복 결제보다 실패가 낫다.
 - 응답 본문이 저장소에 남으므로 개인정보에 주의하라고 README에 적는다.
 
@@ -170,6 +171,12 @@ Spring Data의 `PropertyReferenceException`은 400이다. `@Query`에 붙인 잘
 
 Boot의 `RestClientCustomizer`, `RestTemplateCustomizer`로 인터셉터를 넣어 호출마다 한 줄을 남긴다. 쿼리 문자열에는 API 키가 흔히 들어가므로 설정으로도 켤 수 없게 한다. 경로에 비밀값이 있는 서비스는 호스트 단위로 제외한다.
 
+## 8. 중복 요청 DB 저장소
+
+- 테이블은 앱이 만든다. 없으면 기동하지 않는다. Flyway 등이 먼저 돌 수 있게 모든 빈을 만든 뒤에 확인한다.
+- DB마다 다른 upsert 문법 대신 기본 키 충돌과 조건부 UPDATE로 한 요청만 이기게 한다. PostgreSQL과 MySQL에서 테스트한다.
+- 문장마다 별도의 짧은 트랜잭션을 쓴다. 앱의 트랜잭션이나 풀의 auto-commit 설정에 영향을 받지 않는다.
+- 만료된 행은 1분에 한 번, 요청 처리 중에 500건까지 기본 키로 지운다.
 
 ## 하지 않는 것
 
@@ -189,5 +196,6 @@ Boot의 `RestClientCustomizer`, `RestTemplateCustomizer`로 인터셉터를 넣�
 - [x] 외부 서버가 죽으면 502, 느리면 504이고 상대 서버의 응답 내용이 나가지 않는다
 - [x] 스케줄 작업이 실패하면 알리고, 다음 실행은 그대로 돈다
 - [x] 외부 호출 로그에 쿼리 문자열이 나오지 않는다
+- [x] PostgreSQL과 MySQL에서 동시에 온 같은 키 중 하나만 처리된다
 - [x] 새 기능을 켜지 않은 앱의 동작과 필수 의존성이 그대로다
 - [x] Boot 4.0, 4.1, 4.2에서 테스트 통과

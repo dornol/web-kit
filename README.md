@@ -436,7 +436,20 @@ spring:
       timeout: 1s
 ```
 
-For development without Redis, set `web-kit.guard.idempotency.store=memory`. It only works with a single server. For anything else, such as a database, provide an `IdempotencyStore` bean. An application that uses `@Idempotent` without a store does not start.
+Without Redis, use the database with `web-kit.guard.idempotency.store=jdbc`. It is tested with PostgreSQL and MySQL. web-kit does not create the table, so add it to your migrations:
+
+```sql
+CREATE TABLE web_kit_idempotency (
+    id         varchar(255) NOT NULL PRIMARY KEY,
+    content    text         NOT NULL, -- MySQL: mediumtext, because text ends at 64 KB
+    expires_at bigint       NOT NULL
+);
+CREATE INDEX web_kit_idempotency_expires_at ON web_kit_idempotency (expires_at);
+```
+
+The application does not start without the table. Expired rows are deleted along the way, up to 500 at a time. The state is stored in transactions of its own, not in the one of your service, so the [limits](#limits) are the same as with Redis. The clocks of the servers have to be roughly in sync.
+
+For development, set `web-kit.guard.idempotency.store=memory`. It only works with a single server. For anything else, provide an `IdempotencyStore` bean. An application that uses `@Idempotent` without a store does not start.
 
 ### Limits
 
@@ -496,7 +509,7 @@ web-kit.error.INSUFFICIENT_BALANCE=잔액이 부족합니다
 | `web-kit.client-logging.enabled` | `false` | Logs one line per call to another server |
 | `web-kit.client-logging.slow-threshold` | `1s` | Slower calls are logged as `WARN` |
 | `web-kit.client-logging.exclude-hosts` | | Hosts whose calls are not logged |
-| `web-kit.guard.idempotency.store` | `redis` | `redis`, or `memory` for development |
+| `web-kit.guard.idempotency.store` | `redis` | `redis`, `jdbc`, or `memory` for development |
 | `web-kit.guard.idempotency.ttl` | `24h` | How long responses are kept |
 | `web-kit.guard.idempotency.in-progress-ttl` | `5m` | When a request without a result counts as lost |
 

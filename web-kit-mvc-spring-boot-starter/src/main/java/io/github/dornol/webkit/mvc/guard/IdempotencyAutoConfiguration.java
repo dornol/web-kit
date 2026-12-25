@@ -1,5 +1,6 @@
 package io.github.dornol.webkit.mvc.guard;
 
+import javax.sql.DataSource;
 import org.springdoc.core.customizers.GlobalOperationCustomizer;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.SmartInitializingSingleton;
@@ -19,6 +20,7 @@ import org.springframework.context.annotation.Configuration;
 import org.springframework.core.Ordered;
 import org.springframework.core.env.Environment;
 import org.springframework.data.redis.connection.RedisConnectionFactory;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.web.method.HandlerMethod;
 import org.springframework.web.servlet.config.annotation.InterceptorRegistry;
 import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
@@ -26,10 +28,11 @@ import org.springframework.web.servlet.mvc.method.annotation.RequestMappingHandl
 
 /**
  * Auto-configuration for {@link Idempotent}. It uses the {@link IdempotencyStore} bean of the application, or Redis if
- * the application is connected to one.
+ * the application is connected to one. A database is only used on request, because it needs a table.
  */
 @AutoConfiguration(afterName = {
         "org.springframework.boot.data.redis.autoconfigure.DataRedisAutoConfiguration",
+        "org.springframework.boot.jdbc.autoconfigure.DataSourceAutoConfiguration",
         "io.github.dornol.webkit.mvc.openapi.OpenApiErrorsAutoConfiguration"})
 @ConditionalOnWebApplication(type = ConditionalOnWebApplication.Type.SERVLET)
 @ConditionalOnBooleanProperty(name = "web-kit.enabled", matchIfMissing = true)
@@ -77,8 +80,9 @@ public final class IdempotencyAutoConfiguration {
             for (HandlerMethod method : handlers.getHandlerMethods().values()) {
                 if (method.hasMethodAnnotation(Idempotent.class)) {
                     throw new IllegalStateException("@Idempotent on " + method + " needs a store. Add "
-                            + "spring-boot-starter-data-redis, provide an IdempotencyStore bean, or set "
-                            + STORE_PROPERTY + "=memory for development with a single server");
+                            + "spring-boot-starter-data-redis, set " + STORE_PROPERTY + "=jdbc to use the "
+                            + "database, provide an IdempotencyStore bean, or set " + STORE_PROPERTY
+                            + "=memory for development with a single server");
                 }
             }
         };
@@ -105,6 +109,25 @@ public final class IdempotencyAutoConfiguration {
         @ConditionalOnSingleCandidate(RedisConnectionFactory.class)
         RedisIdempotencyStore webKitIdempotencyStore(RedisConnectionFactory connectionFactory) {
             return new RedisIdempotencyStore(connectionFactory);
+        }
+    }
+
+    @Configuration(proxyBeanMethods = false)
+    @ConditionalOnClass(JdbcTemplate.class)
+    @ConditionalOnProperty(name = STORE_PROPERTY, havingValue = "jdbc")
+    static class JdbcConfiguration {
+
+        @Bean
+        @ConditionalOnMissingBean(IdempotencyStore.class)
+        @ConditionalOnSingleCandidate(DataSource.class)
+        JdbcIdempotencyStore webKitIdempotencyStore(DataSource dataSource) {
+            return new JdbcIdempotencyStore(dataSource, System::currentTimeMillis);
+        }
+
+        /** Runs after all beans are created, so that Flyway or Liquibase could create the table. */
+        @Bean
+        SmartInitializingSingleton webKitIdempotencyTableCheck(ObjectProvider<JdbcIdempotencyStore> store) {
+            return () -> store.ifAvailable(JdbcIdempotencyStore::checkTable);
         }
     }
 

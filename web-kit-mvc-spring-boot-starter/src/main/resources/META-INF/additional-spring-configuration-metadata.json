@@ -69,7 +69,7 @@
     {
       "name": "web-kit.guard.idempotency.store",
       "type": "java.lang.String",
-      "description": "Where responses are kept: \"redis\", or \"memory\" for development with a single server.",
+      "description": "Where responses are kept: \"redis\", \"jdbc\" for a database with the table web_kit_idempotency, or \"memory\" for development with a single server.",
       "defaultValue": "redis"
     },
     {
