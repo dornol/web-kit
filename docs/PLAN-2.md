@@ -95,6 +95,7 @@ springdoc은 의존성만 추가해도 `/v3/api-docs`와 Swagger UI를 연다. A
 | 500                         | 자동                              |
 | 400 `VALIDATION_FAILED`     | 검증 애노테이션이 있는 API에 자동 |
 | 도메인 에러(`OUT_OF_STOCK`) | `@ApiErrors`를 붙인 API           |
+| 중복 요청 방지 에러 3개     | `@Idempotent`를 붙인 API에 자동   |
 
 어떤 `BusinessException`을 던지는지는 코드만 보고 알 수 없으므로 앱이 적어야 한다.
 
@@ -106,7 +107,7 @@ OrderResponse order(@Valid @RequestBody OrderRequest request) { ... }
 
 - `type`은 `ErrorCode`를 구현한 enum이다. `codes`를 생략하면 전부 넣는다.
 - `codes`에는 응답에 나가는 `code()` 값을 적는다. enum이 여럿이면 애노테이션을 반복한다.
-- 앱이 `@ApiResponse`로 직접 적은 400, 500은 건드리지 않는다.
+- 앱이 `@ApiResponse`로 직접 적은 응답에는 자동 에러를 넣지 않는다.
 - 앱이 예외 처리기를 교체하면 응답 모양이 달라질 수 있으므로 문서에도 넣지 않는다.
 - 없는 이름을 적으면 문서를 만들 때 실패한다. 오타가 조용히 묻히지 않는다.
 - 같은 status의 에러가 여럿이면 응답 하나에 예시를 여러 개 넣는다.

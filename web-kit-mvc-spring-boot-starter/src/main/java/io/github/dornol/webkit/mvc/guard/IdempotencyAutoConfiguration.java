@@ -5,6 +5,7 @@ import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.SmartInitializingSingleton;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnBean;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnBooleanProperty;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnClass;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
@@ -27,7 +28,9 @@ import org.springframework.web.servlet.mvc.method.annotation.RequestMappingHandl
  * Auto-configuration for {@link Idempotent}. It uses the {@link IdempotencyStore} bean of the application, or Redis if
  * the application is connected to one.
  */
-@AutoConfiguration(afterName = "org.springframework.boot.data.redis.autoconfigure.DataRedisAutoConfiguration")
+@AutoConfiguration(afterName = {
+        "org.springframework.boot.data.redis.autoconfigure.DataRedisAutoConfiguration",
+        "io.github.dornol.webkit.mvc.openapi.OpenApiErrorsAutoConfiguration"})
 @ConditionalOnWebApplication(type = ConditionalOnWebApplication.Type.SERVLET)
 @ConditionalOnBooleanProperty(name = "web-kit.enabled", matchIfMissing = true)
 @EnableConfigurationProperties(IdempotencyProperties.class)
@@ -112,6 +115,13 @@ public final class IdempotencyAutoConfiguration {
         @Bean
         GlobalOperationCustomizer webKitIdempotencyKeyCustomizer() {
             return new IdempotencyKeyCustomizer();
+        }
+
+        /** Only together with the other errors, which bring the schema. springdoc keeps the order of the beans. */
+        @Bean
+        @ConditionalOnBean(name = "webKitErrorResponsesCustomizer")
+        GlobalOperationCustomizer webKitIdempotencyErrorsCustomizer() {
+            return new IdempotencyErrorsCustomizer();
         }
     }
 }

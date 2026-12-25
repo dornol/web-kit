@@ -277,6 +277,7 @@ Set it in a configuration file, an environment variable or on the command line. 
 
 - 500 for every operation, and 400 with `VALIDATION_FAILED` for operations with validated parameters
 - the errors you list with `@ApiErrors`, as examples of their status
+- the `Idempotency-Key` header and the 400, 409 and 422 errors of [`@Idempotent`](#idempotent-requests)
 
 ```java
 @ApiErrors(type = StockError.class, codes = {"OUT_OF_STOCK", "PRODUCT_NOT_FOUND"})
@@ -284,7 +285,7 @@ Set it in a configuration file, an environment variable or on the command line. 
 OrderResponse order(@Valid @RequestBody OrderRequest request) { ... }
 ```
 
-Without `codes`, all codes of the enum are listed. Repeat the annotation for several enums. A code that does not exist makes `/v3/api-docs` fail, and the log names it. A 400 or 500 response that you describe with `@ApiResponse` is left alone.
+Without `codes`, all codes of the enum are listed. Repeat the annotation for several enums. A code that does not exist makes `/v3/api-docs` fail, and the log names it. web-kit does not add its automatic errors to a response that you describe with `@ApiResponse`.
 
 ## Idempotent requests
 

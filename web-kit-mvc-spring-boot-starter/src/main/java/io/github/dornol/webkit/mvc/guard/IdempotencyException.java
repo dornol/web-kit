@@ -1,5 +1,9 @@
 package io.github.dornol.webkit.mvc.guard;
 
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
 import org.jspecify.annotations.Nullable;
 import org.springframework.context.i18n.LocaleContextHolder;
 import org.springframework.context.support.ResourceBundleMessageSource;
@@ -34,6 +38,22 @@ final class IdempotencyException extends ErrorResponseException {
 
     static IdempotencyException storeFailed(RuntimeException cause) {
         return new IdempotencyException(HttpStatus.SERVICE_UNAVAILABLE, null, cause);
+    }
+
+    /** The codes for the API document. A failed store has no code of its own. */
+    static Map<String, HttpStatus> documented() {
+        Map<String, HttpStatus> codes = new LinkedHashMap<>();
+        for (IdempotencyException exception : List.of(keyRequired(), inProgress(), keyReused())) {
+            if (exception.code != null) {
+                codes.put(exception.code, HttpStatus.valueOf(exception.getStatusCode().value()));
+            }
+        }
+        return codes;
+    }
+
+    /** springdoc caches the document, so its texts must not depend on who asks first. */
+    static String englishText(String code) {
+        return MESSAGES.getMessage(code, null, Locale.ENGLISH);
     }
 
     /** Lets applications translate the text like that of their own error codes. */
