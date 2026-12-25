@@ -13,6 +13,7 @@ import io.github.dornol.webkit.core.BusinessException;
 import io.github.dornol.webkit.core.ErrorCode;
 import io.github.dornol.webkit.core.ErrorType;
 import java.io.IOException;
+import java.util.Map;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -79,7 +80,7 @@ class WebKitExceptionHandlerTest {
 
     @ParameterizedTest
     @CsvSource({"INVALID, 400", "UNAUTHENTICATED, 401", "PERMISSION_DENIED, 403", "NOT_FOUND, 404",
-            "CONFLICT, 409", "LIMIT_EXCEEDED, 429", "EXTERNAL, 502", "INTERNAL, 500"})
+            "CONFLICT, 409", "LIMIT_EXCEEDED, 429", "EXTERNAL, 502", "EXTERNAL_TIMEOUT, 504", "INTERNAL, 500"})
     void businessExceptionExposesItsCodeAndMessage(ErrorType type, int status, CapturedOutput output)
             throws Exception {
         expectProblem(mvc.perform(get("/business/" + type)), status, "TEST_" + type)
@@ -94,6 +95,17 @@ class WebKitExceptionHandlerTest {
         else {
             assertThat(output).contains(" WARN ").doesNotContain("Caused by");
         }
+    }
+
+    @Test
+    void addsDataToTheResponse(CapturedOutput output) throws Exception {
+        expectProblem(mvc.perform(get("/data")), 409, "TEST_CONFLICT")
+                .andExpect(jsonPath("$.available").value(7))
+                .andExpect(jsonPath("$.product.id").value("A-100"))
+                .andExpect(jsonPath("$.nothing").doesNotHaveJsonPath())
+                .andExpect(jsonPath("$.detail").value("메시지 CONFLICT"));
+
+        assertThat(output).contains("Ignoring data \"status\"").contains("Ignoring data \"code\"");
     }
 
     @Test
@@ -235,6 +247,13 @@ class WebKitExceptionHandlerTest {
         @GetMapping("/business/{type}")
         void business(@PathVariable ErrorType type) {
             throw new BusinessException(new TestError(type), new IllegalStateException(SECRET));
+        }
+
+        @GetMapping("/data")
+        void data() {
+            throw new BusinessException(new TestError(ErrorType.CONFLICT)).data("available", 7)
+                    .data("product", Map.of("id", "A-100")).data("nothing", null)
+                    .data("status", 200).data("code", "FAKE");
         }
 
         @GetMapping("/unknown")

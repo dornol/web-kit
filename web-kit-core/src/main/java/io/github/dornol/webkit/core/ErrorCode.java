@@ -42,6 +42,9 @@ public interface ErrorCode {
      * so it must not contain internal details. A web module may replace it with a translation found by
      * {@link #code()}.
      *
+     * <p>It may contain {@link java.text.MessageFormat} placeholders such as <code>{0}</code>, which are filled in
+     * from {@link BusinessException#args(Object...)}. Without arguments the message is used literally.
+     *
      * @return the message, never {@code null}
      */
     String message();

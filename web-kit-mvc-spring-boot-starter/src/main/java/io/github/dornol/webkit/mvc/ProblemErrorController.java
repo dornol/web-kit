@@ -42,7 +42,7 @@ class ProblemErrorController extends BasicErrorController {
         ProblemDetail problem;
         if (exception(request) instanceof BusinessException ex) {
             // The container only knows 500 for exceptions, but the error code says more.
-            problem = Problems.of(ex.errorCode(), messages);
+            problem = Problems.of(ex, messages);
         }
         else {
             problem = ProblemDetail.forStatus(status);

@@ -79,8 +79,35 @@ throw new BusinessException(AccountError.INSUFFICIENT_BALANCE);
 | `LIMIT_EXCEEDED` | 429 |
 | `INTERNAL` | 500 |
 | `EXTERNAL` | 502 |
+| `EXTERNAL_TIMEOUT` | 504 |
 
 `message()` is always sent to the client, even for `INTERNAL`, so keep internal details out of it. Pass them as the `cause`; it is logged for 5xx errors.
+
+### Arguments and data
+
+```java
+// OUT_OF_STOCK(ErrorType.CONFLICT, "Short by {0} item(s)")
+throw new BusinessException(StockError.OUT_OF_STOCK)
+        .args(3)                    // fills {0}
+        .data("productId", "A-100") // extra fields for the client
+        .data("available", 7);
+```
+
+```json
+{
+  "title": "Conflict",
+  "status": 409,
+  "detail": "Short by 3 item(s)",
+  "instance": "/orders",
+  "code": "OUT_OF_STOCK",
+  "productId": "A-100",
+  "available": 7
+}
+```
+
+- Messages with `args` use `java.text.MessageFormat`: `1000` becomes `1,000`, so pass identifiers as strings, and write `'` as `''`. Without `args` the message is used literally.
+- `data` is sent to the client as is. Do not put sensitive values there. `null` values are left out.
+- `data` cannot replace the standard fields (`type`, `title`, `status`, `detail`, `instance`, `code`, `traceId`, `errors`). web-kit ignores such keys and logs a warning.
 
 ## What is handled
 
@@ -132,8 +159,9 @@ Malformed JSON and missing or mistyped request parameters fail before validation
 | 404 | `NOT_FOUND` | 500 | `INTERNAL_ERROR` |
 | 405 | `METHOD_NOT_ALLOWED` | 502 | `BAD_GATEWAY` |
 | 406 | `NOT_ACCEPTABLE` | 503 | `SERVICE_UNAVAILABLE` |
-| 409 | `CONFLICT` | Other 4xx | `CLIENT_ERROR` |
-| 413 | `CONTENT_TOO_LARGE` | Other 5xx | `INTERNAL_ERROR` |
+| 409 | `CONFLICT` | 504 | `GATEWAY_TIMEOUT` |
+| 413 | `CONTENT_TOO_LARGE` | Other 4xx | `CLIENT_ERROR` |
+| | | Other 5xx | `INTERNAL_ERROR` |
 
 ## Spring Security
 

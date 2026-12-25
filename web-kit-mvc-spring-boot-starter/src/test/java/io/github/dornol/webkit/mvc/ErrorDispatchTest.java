@@ -67,6 +67,11 @@ class ErrorDispatchTest {
     }
 
     @Test
+    void addsDataOfBusinessException() throws Exception {
+        assertThat(send("/business", "*/*", "en").body()).contains("\"tenant\":\"t1\"");
+    }
+
+    @Test
     void usesLanguageOfRequest() throws Exception {
         assertThat(send("/throw", "*/*", "ko").body()).contains("서버에서 오류가 발생했습니다");
     }
@@ -113,7 +118,7 @@ class ErrorDispatchTest {
                 }
                 switch (path) {
                     case "/throw" -> throw new IllegalStateException(SECRET);
-                    case "/business" -> throw new BusinessException(TenantError.TENANT_BLOCKED);
+                    case "/business" -> throw new BusinessException(TenantError.TENANT_BLOCKED).data("tenant", "t1");
                     case "/wrapped-business" ->
                             throw new ServletException(new BusinessException(TenantError.TENANT_BLOCKED));
                     default -> chain.doFilter(request, response);

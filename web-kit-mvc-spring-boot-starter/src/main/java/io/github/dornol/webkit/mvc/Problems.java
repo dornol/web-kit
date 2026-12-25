@@ -1,5 +1,6 @@
 package io.github.dornol.webkit.mvc;
 
+import io.github.dornol.webkit.core.BusinessException;
 import io.github.dornol.webkit.core.ErrorCode;
 import io.github.dornol.webkit.core.ErrorType;
 import jakarta.servlet.DispatcherType;
@@ -9,6 +10,9 @@ import java.net.URI;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
+import org.apache.commons.logging.Log;
+import org.apache.commons.logging.LogFactory;
 import org.jspecify.annotations.Nullable;
 import org.slf4j.MDC;
 import org.springframework.http.HttpStatus;
@@ -23,12 +27,28 @@ final class Problems {
     static final String TRACE_ID = "traceId";
     static final String ERRORS = "errors";
 
+    /** Fields that the data of an exception cannot replace. */
+    private static final Set<String> RESERVED =
+            Set.of("type", "title", "status", "detail", "instance", CODE, TRACE_ID, ERRORS);
+
+    private static final Log logger = LogFactory.getLog(Problems.class);
+
     private Problems() {
     }
 
-    static ProblemDetail of(ErrorCode errorCode, WebKitMessages messages) {
-        ProblemDetail body = ProblemDetail.forStatusAndDetail(status(errorCode.type()), messages.get(errorCode));
+    static ProblemDetail of(BusinessException ex, WebKitMessages messages) {
+        ErrorCode errorCode = ex.errorCode();
+        ProblemDetail body = ProblemDetail.forStatusAndDetail(status(errorCode.type()), messages.get(ex));
         body.setProperty(CODE, errorCode.code());
+        ex.data().forEach((key, value) -> {
+            if (RESERVED.contains(key)) {
+                logger.warn("Ignoring data \"" + key + "\" of " + errorCode.code()
+                        + ", because the response has a field of that name");
+            }
+            else if (value != null) {
+                body.setProperty(key, value);
+            }
+        });
         return body;
     }
 
@@ -41,6 +61,7 @@ final class Problems {
             case CONFLICT -> HttpStatus.CONFLICT;
             case LIMIT_EXCEEDED -> HttpStatus.TOO_MANY_REQUESTS;
             case EXTERNAL -> HttpStatus.BAD_GATEWAY;
+            case EXTERNAL_TIMEOUT -> HttpStatus.GATEWAY_TIMEOUT;
             case INTERNAL -> HttpStatus.INTERNAL_SERVER_ERROR;
         };
     }

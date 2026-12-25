@@ -40,7 +40,8 @@ class LocalizedMessagesTest {
         @ParameterizedTest
         @CsvSource({"/unknown, ko-KR, 서버에서 오류가 발생했습니다", "/unknown, en, An error occurred on the server",
                 "/unknown, fr, An error occurred on the server", "/form?size=x, ko, 요청 값이 올바르지 않습니다",
-                "/balance, en, 잔액이 부족합니다", "/gone, en, reason.gone"})
+                "/balance, en, 잔액이 부족합니다", "/stock, en, '재고가 1,000개 부족합니다 (A-100)'",
+                "/broken, en, '깨진 {0 문구'", "/gone, en, reason.gone"})
         void usesBuiltInTexts(String path, String language, String detail) throws Exception {
             expectDetail(mvc, path, language, detail);
         }
@@ -54,7 +55,8 @@ class LocalizedMessagesTest {
     }
 
     @Nested
-    @SpringBootTest(classes = App.class, properties = "spring.messages.basename=app-messages/messages")
+    @SpringBootTest(classes = App.class, properties = {"spring.messages.basename=app-messages/messages",
+            "spring.messages.fallback-to-system-locale=false"})
     @AutoConfigureMockMvc
     class WithApplicationMessages {
 
@@ -64,7 +66,8 @@ class LocalizedMessagesTest {
         @ParameterizedTest
         @CsvSource(delimiter = '|', quoteCharacter = '"', value = {
                 "/balance | en | You don't have enough balance", "/unknown | en | Something went wrong",
-                "/gone | en | Deleted"})
+                "/gone | en | Deleted", "/stock | en | Short by 1,000 item(s) of A-100",
+                "/stock | de | 재고 1.000개 부족 (앱)", "/broken | en | 깨진 {0 문구"})
         void applicationMessagesWin(String path, String language, String detail) throws Exception {
             expectDetail(mvc, path, language, detail);
         }
@@ -87,7 +90,15 @@ class LocalizedMessagesTest {
     }
 
     enum AccountError implements ErrorCode {
-        INSUFFICIENT_BALANCE;
+        INSUFFICIENT_BALANCE("잔액이 부족합니다"),
+        OUT_OF_STOCK("재고가 {0}개 부족합니다 ({1})"),
+        BROKEN("깨진 {0 문구");
+
+        private final String message;
+
+        AccountError(String message) {
+            this.message = message;
+        }
 
         @Override
         public ErrorType type() {
@@ -101,7 +112,7 @@ class LocalizedMessagesTest {
 
         @Override
         public String message() {
-            return "잔액이 부족합니다";
+            return message;
         }
     }
 
@@ -129,6 +140,16 @@ class LocalizedMessagesTest {
         @GetMapping("/balance")
         void balance() {
             throw new BusinessException(AccountError.INSUFFICIENT_BALANCE);
+        }
+
+        @GetMapping("/stock")
+        void stock() {
+            throw new BusinessException(AccountError.OUT_OF_STOCK).args(1000, "A-100");
+        }
+
+        @GetMapping("/broken")
+        void broken() {
+            throw new BusinessException(AccountError.BROKEN).args(1);
         }
 
         @GetMapping("/gone")

@@ -54,7 +54,7 @@ class WebKitExceptionHandler extends ResponseEntityExceptionHandler {
 
     @ExceptionHandler(BusinessException.class)
     @Nullable ResponseEntity<Object> handleBusinessException(BusinessException ex, WebRequest request) {
-        ProblemDetail body = Problems.of(ex.errorCode(), messages);
+        ProblemDetail body = Problems.of(ex, messages);
         HttpStatusCode status = HttpStatusCode.valueOf(body.getStatus());
         return handleExceptionInternal(ex, body, new HttpHeaders(), status, request);
     }

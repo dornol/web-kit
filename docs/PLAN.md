@@ -6,12 +6,13 @@
 
 `web-kit`은 Spring Boot 앱의 에러 응답을 `ProblemDetail` 하나로 통일하는 라이브러리다. 1차 배포는 `core`와 `mvc` starter 두 개다.
 
-| 1차에 포함                          | 1차에서 제외                 |
-| ----------------------------------- | ---------------------------- |
-| 예외 타입, 전역 예외 처리, `/error` | SSR(view), WebFlux 모듈      |
-| 검증 에러 포맷                      | 요청/응답 로깅               |
-| 401/403 포맷, 다국어                | 메시지 파라미터, 부가 데이터 |
-| traceId 본문·헤더 노출              | 동시 실행 제한(`guard-kit`)  |
+| 1차에 포함                          | 1차에서 제외                |
+| ----------------------------------- | --------------------------- |
+| 예외 타입, 전역 예외 처리, `/error` | SSR(view), WebFlux 모듈     |
+| 검증 에러 포맷                      | 요청/응답 로깅              |
+| 401/403 포맷, 다국어                | 동시 실행 제한(`guard-kit`) |
+| traceId 본문·헤더 노출              | 알림 훅, 메트릭             |
+| 메시지 파라미터, 부가 데이터        | 외부 API 예외 자동 변환     |
 
 ### 전제
 
@@ -48,7 +49,7 @@ core는 HTTP를 모른다. 앱은 `ErrorCode`를 enum으로 구현하고 `Busine
 ```java
 public enum ErrorType {
     INVALID, UNAUTHENTICATED, PERMISSION_DENIED, NOT_FOUND,
-    CONFLICT, LIMIT_EXCEEDED, EXTERNAL, INTERNAL
+    CONFLICT, LIMIT_EXCEEDED, EXTERNAL, EXTERNAL_TIMEOUT, INTERNAL
 }
 
 public interface ErrorCode {
@@ -61,13 +62,19 @@ public class BusinessException extends RuntimeException {
     public BusinessException(ErrorCode errorCode);
     public BusinessException(ErrorCode errorCode, @Nullable Throwable cause);
     public ErrorCode errorCode();
-    // getMessage()는 errorCode.message()
+    public final BusinessException args(@Nullable Object... args);           // 메시지의 {0}
+    public final BusinessException data(String key, @Nullable Object value); // 응답에 추가할 값
+    public final List<@Nullable Object> args();
+    public final Map<String, @Nullable Object> data();
+    // getMessage()는 errorCode.message()에 args를 채운 값
 }
 ```
 
 - `ErrorType`은 HTTP 용어를 쓰지 않는 큰 분류다. 구체적인 에러는 앱의 도메인이 `ErrorCode`로 정의한다. 업무 규칙 위반(예: 잔액 부족)은 `CONFLICT`로 분류한다.
 - `errorCode`가 null이면 생성 시점에 `NullPointerException`을 던진다.
 - `BusinessException`은 상속할 수 있게 둔다.
+- `args`가 있을 때만 메시지를 `MessageFormat`으로 처리한다. 패턴이 깨져 있으면 원래 메시지를 그대로 쓴다.
+- `data`는 응답의 최상위에 펼친다. 기본 필드(`type`, `title`, `status`, `detail`, `instance`, `code`, `traceId`, `errors`)와 겹치면 무시하고 warn을 남긴다. null은 응답에서 뺀다.
 
 ## mvc starter 동작
 
@@ -98,7 +105,7 @@ MVC에서 처리되는 에러, 401/403, `/error`의 응답은 `application/probl
 | 그 밖의 Spring MVC 예외                                                                                         | Spring 기본값    | 기본 코드 표        | 4xx는 Spring 기본값, 5xx는 고정 문구 | 4xx warn, 5xx error + 스택트레이스 |
 | 나머지 `Exception`                                                                                              | 500              | `INTERNAL_ERROR`    | 고정 문구                            | error + 스택트레이스               |
 
-ErrorType 매핑: INVALID 400, UNAUTHENTICATED 401, PERMISSION_DENIED 403, NOT_FOUND 404, CONFLICT 409, LIMIT_EXCEEDED 429, EXTERNAL 502, INTERNAL 500.
+ErrorType 매핑: INVALID 400, UNAUTHENTICATED 401, PERMISSION_DENIED 403, NOT_FOUND 404, CONFLICT 409, LIMIT_EXCEEDED 429, EXTERNAL 502, EXTERNAL_TIMEOUT 504, INTERNAL 500.
 
 `ConstraintViolationException`은 서비스 계층의 서버 버그로 날 수도 있지만 구분하지 않고 400으로 처리한다. 이 한계를 README에 적는다.
 
@@ -122,6 +129,7 @@ ErrorType 매핑: INVALID 400, UNAUTHENTICATED 401, PERMISSION_DENIED 403, NOT_F
 | 500         | `INTERNAL_ERROR`         |
 | 502         | `BAD_GATEWAY`            |
 | 503         | `SERVICE_UNAVAILABLE`    |
+| 504         | `GATEWAY_TIMEOUT`        |
 | 그 밖의 4xx | `CLIENT_ERROR`           |
 | 그 밖의 5xx | `INTERNAL_ERROR`         |
 
@@ -226,6 +234,7 @@ ErrorType 매핑: INVALID 400, UNAUTHENTICATED 401, PERMISSION_DENIED 403, NOT_F
 - [x] Bearer와 Basic의 401 응답에 `WWW-Authenticate` 헤더와 본문이 모두 있음
 - [x] 고정 문구와 `ErrorCode` 메시지가 언어별로 바뀌고, 앱의 메시지가 우선함
 - [x] 필터 예외와 `sendError`도 같은 포맷으로 응답하고, HTML 요청은 Boot의 에러 페이지를 유지
+- [x] `args`가 기본 메시지와 번역에 채워지고, `data`가 기본 필드를 덮어쓰지 않음
 - [x] tracing이 없으면 `traceId`와 헤더를 생략
 - [x] core의 런타임 의존성이 0개
 - [x] Boot 4.0, 4.1, 4.2에서 테스트 통과 (`./gradlew build -PtestBootVersion=<버전>`)

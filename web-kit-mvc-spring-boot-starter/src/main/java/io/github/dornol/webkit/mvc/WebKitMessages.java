@@ -1,7 +1,9 @@
 package io.github.dornol.webkit.mvc;
 
+import io.github.dornol.webkit.core.BusinessException;
 import io.github.dornol.webkit.core.ErrorCode;
 import java.nio.charset.StandardCharsets;
+import java.text.MessageFormat;
 import org.jspecify.annotations.Nullable;
 import org.springframework.context.MessageSource;
 import org.springframework.context.i18n.LocaleContextHolder;
@@ -42,10 +44,22 @@ final class WebKitMessages {
         return message != null ? message : builtIn.getMessage(key, null, LocaleContextHolder.getLocale());
     }
 
-    /** Returns the translation for the code, or {@link ErrorCode#message()} if there is none. */
-    String get(ErrorCode errorCode) {
-        String message = find(ERROR_PREFIX + errorCode.code());
-        return message != null ? message : errorCode.message();
+    /** Returns the translation for the code, or the message of the exception, with the arguments filled in. */
+    String get(BusinessException ex) {
+        ErrorCode errorCode = ex.errorCode();
+        @Nullable Object @Nullable [] args = ex.args().isEmpty() ? null : ex.args().toArray();
+        try {
+            String message = find(ERROR_PREFIX + errorCode.code(), args);
+            if (message != null) {
+                return message;
+            }
+            return args == null ? errorCode.message()
+                    : new MessageFormat(errorCode.message(), LocaleContextHolder.getLocale()).format(args);
+        }
+        catch (IllegalArgumentException broken) {
+            // A broken pattern must not turn the error into another one.
+            return errorCode.message();
+        }
     }
 
     /** Returns the message of the application for the key, or the key itself, as Spring does for reasons. */
@@ -55,7 +69,11 @@ final class WebKitMessages {
     }
 
     private @Nullable String find(String key) {
-        String message = application.getMessage(key, null, null, LocaleContextHolder.getLocale());
+        return find(key, null);
+    }
+
+    private @Nullable String find(String key, @Nullable Object @Nullable [] args) {
+        String message = application.getMessage(key, args, null, LocaleContextHolder.getLocale());
         // With spring.messages.use-code-as-default-message=true a missing message comes back as its key.
         return key.equals(message) ? null : message;
     }

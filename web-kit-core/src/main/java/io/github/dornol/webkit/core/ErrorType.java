@@ -26,6 +26,9 @@ public enum ErrorType {
     /** An external system failed. */
     EXTERNAL,
 
+    /** An external system did not answer in time. */
+    EXTERNAL_TIMEOUT,
+
     /** An internal failure that the caller cannot fix. */
     INTERNAL
 }

@@ -29,6 +29,7 @@ final class ProblemCodes {
             case 429 -> "TOO_MANY_REQUESTS";
             case 502 -> "BAD_GATEWAY";
             case 503 -> "SERVICE_UNAVAILABLE";
+            case 504 -> "GATEWAY_TIMEOUT";
             default -> status.is4xxClientError() ? "CLIENT_ERROR" : INTERNAL_ERROR;
         };
     }
