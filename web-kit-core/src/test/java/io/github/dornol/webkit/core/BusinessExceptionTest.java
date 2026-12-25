@@ -10,6 +10,7 @@ import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.ObjectInputStream;
 import java.io.ObjectOutputStream;
+import java.io.Serial;
 import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
@@ -46,6 +47,7 @@ class BusinessExceptionTest {
     }
 
     private static class OrderNotFoundException extends BusinessException {
+        @Serial
         private static final long serialVersionUID = 1L;
 
         OrderNotFoundException() {

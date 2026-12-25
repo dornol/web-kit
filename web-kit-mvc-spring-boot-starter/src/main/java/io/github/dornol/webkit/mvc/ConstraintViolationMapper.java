@@ -4,6 +4,7 @@ import jakarta.validation.ConstraintViolation;
 import jakarta.validation.ConstraintViolationException;
 import jakarta.validation.ElementKind;
 import jakarta.validation.Path;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -27,7 +28,7 @@ final class ConstraintViolationMapper implements ExceptionMapper {
         List<Map<String, String>> errors = violations == null ? List.of() : violations.stream()
                 .map(violation -> Problems.error(field(violation.getPropertyPath()), violation.getMessage()))
                 // The violations come as an unordered set.
-                .sorted((a, b) -> a.toString().compareTo(b.toString()))
+                .sorted(Comparator.comparing(Map::toString))
                 .toList();
         return new Mapping(
                 Problems.validationFailed(messages.get(WebKitMessages.VALIDATION_FAILED), errors), false);

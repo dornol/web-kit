@@ -47,7 +47,7 @@ final class WebKitMessages {
     /** Returns the translation for the code, or the message of the exception, with the arguments filled in. */
     String get(BusinessException ex) {
         ErrorCode errorCode = ex.errorCode();
-        @Nullable Object @Nullable [] args = ex.args().isEmpty() ? null : ex.args().toArray();
+        Object[] args = ex.args().isEmpty() ? null : ex.args().toArray();
         try {
             String message = find(ERROR_PREFIX + errorCode.code(), args);
             if (message != null) {
