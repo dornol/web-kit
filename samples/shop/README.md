@@ -17,6 +17,7 @@ Orders and payments with every feature of web-kit turned on. It keeps its data i
 | `web/OrderExporter` | `@ConcurrencyLimit` |
 | `web/SecurityConfiguration` | 401 and 403 responses |
 | `web/AlertingErrorReporter` | Alerts for 5xx |
+| `ApiDocsTest` | Finding typos in `@ApiErrors` |
 | `application*.yml`, `messages*.properties` | Settings and translations |
 
 To keep the payments in Redis instead of memory:

@@ -287,6 +287,20 @@ OrderResponse order(@Valid @RequestBody OrderRequest request) { ... }
 
 Without `codes`, all codes of the enum are listed. Repeat the annotation for several enums. A code that does not exist makes `/v3/api-docs` fail, and the log names it. web-kit does not add its automatic errors to a response that you describe with `@ApiResponse`.
 
+`codes` has the values of `ErrorCode.code()` as strings, which the compiler does not check. One test that creates the document finds typos in all controllers. It needs `spring-boot-starter-webmvc-test`:
+
+```java
+@SpringBootTest(properties = "springdoc.api-docs.enabled=true")
+@AutoConfigureMockMvc(addFilters = false)
+class ApiDocsTest {
+
+    @Test
+    void apiErrorsHaveNoTypos(@Autowired MockMvc mvc) throws Exception {
+        mvc.perform(get("/v3/api-docs")).andExpect(status().isOk());
+    }
+}
+```
+
 ## Idempotent requests
 
 `@Idempotent` keeps a double click or a retry from paying twice:
