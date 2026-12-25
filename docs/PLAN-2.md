@@ -1,0 +1,153 @@
+# web-kit 2차 설계문서
+
+2026년 12월 25일 · 1차 설계는 [PLAN.md](PLAN.md)
+
+## 목표와 범위
+
+에러 응답 통일 위에, 서비스마다 반복해서 만드는 웹 기능을 더한다. 1차와 같이 Boot 4.0, 4.1, 4.2에서 테스트한다.
+
+| 순서 | 기능                  | 패키지        | 켜지는 조건                    |
+| ---- | --------------------- | ------------- | ------------------------------ |
+| 1    | 에러 알림 훅과 메트릭 | `mvc` (기존)  | `ErrorReporter` 빈, Micrometer |
+| 2    | 요청 로깅             | `mvc.logging` | `web-kit.logging.enabled=true` |
+| 3    | OpenAPI 에러 문서화   | `mvc.openapi` | springdoc                      |
+| 4    | 중복 요청 방지        | `mvc.guard`   | `@Idempotent`를 붙인 API       |
+| 5    | 동시 실행 제한        | `mvc.guard`   | 4번이 끝난 뒤 설계             |
+
+1번이 요청에 남기는 에러 `code`를 2번이 쓰므로 이 순서로 한다. 단계마다 테스트와 README를 함께 끝낸다.
+
+### 모듈을 나누지 않는다
+
+주로 직접 관리하는 프로젝트에서 쓰므로 모두 `web-kit-mvc-spring-boot-starter`에 넣는다. 대신 아래를 지킨다.
+
+- 새 필수 의존성을 추가하지 않는다. Redis, springdoc, Micrometer는 `compileOnly`로 두고 앱에 있을 때만 켠다.
+- 기존 앱의 동작을 바꾸는 기능은 설정이나 애노테이션으로 켠다. 예외는 OpenAPI 문서를 기본으로 닫는 것이다.
+- 기능별로 패키지를 나누고 서로의 클래스를 직접 참조하지 않는다. 공개 클래스는 최소로 둔다.
+- 웹이 아닌 곳에서도 쓸 기능이나 무거운 필수 의존성이 생기면 그때 모듈을 나눈다. `web-kit-core`는 계속 분리한다.
+
+## 1. 에러 알림 훅과 메트릭
+
+앱이 `ErrorReporter` 빈을 만들면 5xx마다 호출한다. Slack 전송 같은 구현은 앱의 몫이다.
+
+```java
+public interface ErrorReporter {
+    void report(ErrorReport report);
+}
+
+public record ErrorReport(int status, String code, @Nullable Throwable exception,
+        String method, String path, @Nullable String traceId) {
+}
+```
+
+- 대상은 5xx다. 4xx와 클라이언트 연결 끊김은 부르지 않는다. `/error`로 온 5xx도 부르되, 한 요청에 한 번만 부른다.
+- 요청 스레드에서 동기로 부른다. 오래 걸리는 전송은 앱이 비동기로 처리한다.
+- 훅이 던진 예외는 warn으로 남기고 무시한다. 에러 응답은 그대로 나간다.
+- 쿼리 문자열은 넘기지 않는다. 개인정보나 토큰이 들어 있을 수 있다.
+
+`ErrorReporter`와 `ErrorReport`는 공개 타입이다. HTML로 응답한 5xx도 알린다.
+
+메트릭은 `MeterRegistry`가 있을 때 카운터 `web-kit.errors`를 올린다. 태그는 `code`와 `status`이고 4xx도 센다. 경로는 태그로 넣지 않는다. 값이 무한히 늘 수 있고, Boot의 `http.server.requests`에 이미 있다. 끄려면 Boot의 `management.metrics.enable.web-kit=false`를 쓴다.
+
+## 2. 요청 로깅
+
+요청이 끝날 때 한 줄을 남긴다.
+
+```text
+POST /orders 409 35ms code=OUT_OF_STOCK
+```
+
+`traceId`는 Boot가 로그 앞부분에 이미 찍으므로 다시 넣지 않는다. JSON 로그를 쓰는 앱을 위해 같은 값을 key-value로도 남긴다.
+
+| 설정                             | 기본값         | 설명                                    |
+| -------------------------------- | -------------- | --------------------------------------- |
+| `web-kit.logging.enabled`        | `false`        | 켜기                                    |
+| `web-kit.logging.exclude-paths`  | `/actuator/**` | 남기지 않을 경로                        |
+| `web-kit.logging.slow-threshold` | `1s`           | 넘으면 warn. 그 밖에는 info             |
+| `web-kit.logging.include-query`  | `false`        | 쿼리 문자열 포함                        |
+| `web-kit.logging.masked-params`  | 아래 참고      | 쿼리 포함 시 값을 `***`로 가릴 파라미터 |
+| `web-kit.logging.include-user`   | `false`        | 로그인 사용자 이름 포함                 |
+
+- 가릴 파라미터의 기본값은 `password`, `token`, `access_token`, `refresh_token`, `secret`, `api_key`, `code`, `state`다. 대소문자는 구분하지 않는다.
+- 요청·응답 본문과 헤더는 남기지 않는다. 개인정보와 메모리 문제가 있어 이번 범위에서 뺀다.
+- 비동기 응답은 실제로 끝난 시점에 한 번만 남긴다.
+- 경로의 줄바꿈 문자는 바꿔서 남긴다. 가짜 로그 줄을 끼워 넣지 못하게 한다.
+
+## 3. OpenAPI 에러 문서화
+
+springdoc이 만드는 문서에 에러 응답을 더한다.
+
+### 공개 여부
+
+springdoc은 의존성만 추가해도 `/v3/api-docs`와 Swagger UI를 연다. API 목록과 에러 코드가 노출되므로 운영에서는 닫혀 있어야 한다.
+
+- 의존성으로 springdoc이나 Swagger UI를 끌어오지 않는다. 앱이 고른다.
+- 앱이 `springdoc.api-docs.enabled`를 정하지 않으면 **web-kit이 `false`를 기본값으로 넣는다.** 앱의 설정이 항상 우선한다.
+- 닫은 이유와 여는 방법을 기동 로그에 info로 한 번 남긴다.
+- README는 `local`, `dev` 프로필에서만 여는 예를 싣는다.
+
+### 문서 내용
+
+| 응답                        | 넣는 방법                         |
+| --------------------------- | --------------------------------- |
+| 에러 본문의 공통 스키마     | 자동                              |
+| 500                         | 자동                              |
+| 400 `VALIDATION_FAILED`     | 검증 애노테이션이 있는 API에 자동 |
+| 도메인 에러(`OUT_OF_STOCK`) | `@ApiErrors`를 붙인 API           |
+
+어떤 `BusinessException`을 던지는지는 코드만 보고 알 수 없으므로 앱이 적어야 한다.
+
+```java
+@ApiErrors(type = StockError.class, codes = {"OUT_OF_STOCK", "PRODUCT_NOT_FOUND"})
+@PostMapping("/orders")
+OrderResponse order(@Valid @RequestBody OrderRequest request) { ... }
+```
+
+- `type`은 `ErrorCode`를 구현한 enum이다. `codes`를 생략하면 전부 넣는다.
+- 없는 이름을 적으면 문서를 만들 때 실패한다. 오타가 조용히 묻히지 않는다.
+- 같은 status의 에러가 여럿이면 응답 하나에 예시를 여러 개 넣는다.
+- springdoc은 Boot 버전마다 맞는 버전이 다르다. `compileOnly`로 두고 앱이 버전을 고른다.
+
+## 4. 중복 요청 방지
+
+`@Idempotent`를 붙인 API는 같은 `Idempotency-Key`의 요청을 한 번만 처리하고, 다시 오면 저장한 응답을 돌려준다.
+
+```java
+@Idempotent
+@PostMapping("/payments")
+PaymentResponse pay(@RequestBody PaymentRequest request) { ... }
+```
+
+| 상황                    | 응답                           |
+| ----------------------- | ------------------------------ |
+| 처음 온 키              | 처리하고 응답을 저장           |
+| 끝난 키, 같은 요청      | 저장한 응답                    |
+| 처리 중인 키            | 409 `IDEMPOTENCY_IN_PROGRESS`  |
+| 같은 키인데 본문이 다름 | 422 `IDEMPOTENCY_KEY_REUSED`   |
+| 키가 없음               | 400 `IDEMPOTENCY_KEY_REQUIRED` |
+
+- 키는 사용자, 메서드, 경로와 묶어 저장한다. 다른 사용자의 응답을 받을 수 없다.
+- 2xx와 4xx는 저장한다. 5xx는 저장하지 않고 다시 시도할 수 있게 한다.
+- 저장 기간은 24시간, 처리 중 상태의 만료는 5분이 기본값이다. 서버가 죽어도 키가 영원히 잠기지 않는다.
+- 저장소는 `IdempotencyStore` 인터페이스다. Redis 구현을 제공한다. 메모리 구현은 서버가 한 대인 개발·테스트용이고, 앱이 직접 골라야만 쓴다.
+- 저장소에 연결할 수 없으면 처리하지 않고 503으로 응답한다. 중복 결제보다 실패가 낫다.
+- 응답 본문이 저장소에 남으므로 개인정보에 주의하라고 README에 적는다.
+
+**완전한 보장은 아니다.** 업무 처리를 커밋한 직후 응답을 저장하기 전에 서버가 죽으면, 만료 뒤의 재시도가 한 번 더 처리될 수 있다. 결제처럼 중요한 업무는 DB unique 제약을 함께 둔다.
+
+## 하지 않는 것
+
+- 요청·응답 본문 로깅
+- 호출 횟수 제한
+- 서버 한 대 안의 동시 실행 제한. Spring 7의 `@ConcurrencyLimit`을 쓴다. 5번은 여러 서버를 합친 제한과 사용자별 제한만 다룬다
+- 배포 설정과 CI (미룸)
+
+## 완료 조건
+
+- [ ] 훅은 5xx에서 한 번만 불리고, 훅이 실패해도 응답이 같다
+- [ ] `MeterRegistry`가 없는 앱이 기동한다
+- [ ] 요청 로그에 가려야 할 값이 나오지 않고, 비동기 응답도 한 줄이다
+- [ ] 설정이 없으면 `/v3/api-docs`가 404이고, 앱이 켜면 에러 응답이 문서에 나온다
+- [ ] 같은 키로 동시에 보낸 요청 중 하나만 처리된다
+- [ ] 다른 사용자의 저장된 응답을 받을 수 없다
+- [ ] 새 기능을 켜지 않은 앱의 동작과 필수 의존성이 그대로다
+- [ ] Boot 4.0, 4.1, 4.2에서 테스트 통과
