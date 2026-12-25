@@ -228,6 +228,24 @@ With Micrometer, web-kit counts 4xx and 5xx responses in `web-kit.errors`, tagge
 
 401 and 403 responses are counted only when the beans for [Spring Security](#spring-security) are connected.
 
+## Request logging
+
+Set `web-kit.logging.enabled=true` to log one line when a request is finished:
+
+```text
+POST /orders 409 35ms code=OUT_OF_STOCK
+```
+
+- Requests slower than `web-kit.logging.slow-threshold` are logged as `WARN`, all others as `INFO`.
+- The line has the final status, also for asynchronous responses, errors from servlet filters and requests rejected by Spring Security.
+- `code` is the one of the error response. The trace id is not repeated, because Spring Boot already prints it in front of each line.
+- The values are also available as key-value pairs (`method`, `path`, `status`, `durationMs`, `code`, `user`) for structured logging.
+- Bodies and headers are never logged.
+
+The query string is off by default. With `web-kit.logging.include-query=true`, the values of `password`, `token`, `access_token`, `refresh_token`, `id_token`, `secret`, `client_secret`, `api_key`, `apikey`, `code` and `state` are replaced by `***`. Only exact names match, ignoring case, so add your own with `web-kit.logging.masked-params`.
+
+Secrets in the path itself, such as `/reset/{token}`, are not masked. Exclude such paths.
+
 ## Messages and languages
 
 The fixed texts are built in for English and Korean; other languages get English. The language comes from the `LocaleResolver` of the application, by default the `Accept-Language` header.
@@ -259,6 +277,12 @@ web-kit.error.INSUFFICIENT_BALANCE=잔액이 부족합니다
 | --- | --- | --- |
 | `web-kit.enabled` | `true` | Turns web-kit off. Its Spring Security beans disappear too, so a filter chain that injects them no longer starts. |
 | `web-kit.trace-id.header-name` | `X-Trace-Id` | Name of the trace id header |
+| `web-kit.logging.enabled` | `false` | Logs one line per request |
+| `web-kit.logging.exclude-paths` | `/actuator/**` | Path patterns that are not logged |
+| `web-kit.logging.slow-threshold` | `1s` | Slower requests are logged as `WARN` |
+| `web-kit.logging.include-query` | `false` | Logs the query string, with sensitive values masked |
+| `web-kit.logging.masked-params` | | Parameters to mask in addition to the built-in ones |
+| `web-kit.logging.include-user` | `false` | Logs the name of the authenticated user |
 
 ## Customizing
 

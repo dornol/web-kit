@@ -47,7 +47,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 /** Runs with Jakarta Validation, spring-tx and Spring Security on the classpath. */
-@SpringBootTest
+@SpringBootTest(properties = {"web-kit.logging.enabled=true", "web-kit.logging.include-user=true"})
 @AutoConfigureMockMvc
 @ExtendWith(OutputCaptureExtension.class)
 class OptionalIntegrationTest {
@@ -130,6 +130,13 @@ class OptionalIntegrationTest {
         mvc.perform(get("/admin").with(user("lee").roles("ADMIN"))).andExpect(status().isOk());
 
         assertThat(output).doesNotContain(" ERROR ").doesNotContain("INTERNAL_ERROR");
+    }
+
+    @Test
+    void requestLogContainsUserName(CapturedOutput output) throws Exception {
+        mvc.perform(get("/admin").with(user("lee\nfake").roles("ADMIN")));
+
+        assertThat(output).containsPattern("GET /admin 200 \\d+ms user=lee_fake");
     }
 
     @Retention(RetentionPolicy.RUNTIME)

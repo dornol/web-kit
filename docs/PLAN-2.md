@@ -58,16 +58,19 @@ POST /orders 409 35ms code=OUT_OF_STOCK
 
 `traceId`는 Boot가 로그 앞부분에 이미 찍으므로 다시 넣지 않는다. JSON 로그를 쓰는 앱을 위해 같은 값을 key-value로도 남긴다.
 
-| 설정                             | 기본값         | 설명                                    |
-| -------------------------------- | -------------- | --------------------------------------- |
-| `web-kit.logging.enabled`        | `false`        | 켜기                                    |
-| `web-kit.logging.exclude-paths`  | `/actuator/**` | 남기지 않을 경로                        |
-| `web-kit.logging.slow-threshold` | `1s`           | 넘으면 warn. 그 밖에는 info             |
-| `web-kit.logging.include-query`  | `false`        | 쿼리 문자열 포함                        |
-| `web-kit.logging.masked-params`  | 아래 참고      | 쿼리 포함 시 값을 `***`로 가릴 파라미터 |
-| `web-kit.logging.include-user`   | `false`        | 로그인 사용자 이름 포함                 |
+| 설정                             | 기본값         | 설명                            |
+| -------------------------------- | -------------- | ------------------------------- |
+| `web-kit.logging.enabled`        | `false`        | 켜기                            |
+| `web-kit.logging.exclude-paths`  | `/actuator/**` | 남기지 않을 경로                |
+| `web-kit.logging.slow-threshold` | `1s`           | 넘으면 warn. 그 밖에는 info     |
+| `web-kit.logging.include-query`  | `false`        | 쿼리 문자열 포함                |
+| `web-kit.logging.masked-params`  | 없음           | 값을 `***`로 가릴 파라미터 추가 |
+| `web-kit.logging.include-user`   | `false`        | 로그인 사용자 이름 포함         |
 
-- 가릴 파라미터의 기본값은 `password`, `token`, `access_token`, `refresh_token`, `secret`, `api_key`, `code`, `state`다. 대소문자는 구분하지 않는다.
+- `password`, `token`, `access_token`, `refresh_token`, `id_token`, `secret`, `client_secret`, `api_key`, `apikey`, `code`, `state`는 항상 가린다. `masked-params`는 여기에 더하는 이름이다. 설정을 바꾸다가 기본값이 빠지는 일을 막는다. 이름 전체가 같을 때만 가리고 대소문자는 구분하지 않는다.
+- 필터에서 난 에러는 `/error` 처리가 끝난 뒤에 남긴다. 그래야 최종 status와 `code`가 나온다.
+- 사용자 이름은 인터셉터가 요청에 보관한다. 로깅 필터는 security 필터보다 바깥이라 직접 볼 수 없다.
+- 경로 자체에 있는 비밀값(`/reset/{token}`)은 가리지 못한다. README에 적는다.
 - 요청·응답 본문과 헤더는 남기지 않는다. 개인정보와 메모리 문제가 있어 이번 범위에서 뺀다.
 - 비동기 응답은 실제로 끝난 시점에 한 번만 남긴다.
 - 경로의 줄바꿈 문자는 바꿔서 남긴다. 가짜 로그 줄을 끼워 넣지 못하게 한다.

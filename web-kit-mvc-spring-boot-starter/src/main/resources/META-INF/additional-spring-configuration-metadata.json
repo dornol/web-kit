@@ -11,6 +11,43 @@
       "type": "java.lang.String",
       "description": "Name of the response header that carries the trace id.",
       "defaultValue": "X-Trace-Id"
+    },
+    {
+      "name": "web-kit.logging.enabled",
+      "type": "java.lang.Boolean",
+      "description": "Whether to log one line per request.",
+      "defaultValue": false
+    },
+    {
+      "name": "web-kit.logging.exclude-paths",
+      "type": "java.util.List<java.lang.String>",
+      "description": "Path patterns that are not logged.",
+      "defaultValue": [
+        "/actuator/**"
+      ]
+    },
+    {
+      "name": "web-kit.logging.slow-threshold",
+      "type": "java.time.Duration",
+      "description": "Requests that take longer are logged as warnings.",
+      "defaultValue": "1s"
+    },
+    {
+      "name": "web-kit.logging.include-query",
+      "type": "java.lang.Boolean",
+      "description": "Whether to log the query string, with sensitive values masked.",
+      "defaultValue": false
+    },
+    {
+      "name": "web-kit.logging.masked-params",
+      "type": "java.util.List<java.lang.String>",
+      "description": "Query parameters to mask in addition to the built-in ones."
+    },
+    {
+      "name": "web-kit.logging.include-user",
+      "type": "java.lang.Boolean",
+      "description": "Whether to log the name of the authenticated user.",
+      "defaultValue": false
     }
   ]
 }

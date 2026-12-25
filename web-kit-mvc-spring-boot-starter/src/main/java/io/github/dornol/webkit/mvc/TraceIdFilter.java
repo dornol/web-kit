@@ -17,7 +17,7 @@ final class TraceIdFilter extends OncePerRequestFilter {
     static final int ORDER = Ordered.HIGHEST_PRECEDENCE + 10;
 
     /** Keeps the trace id for the error dispatch, which runs outside the original trace. */
-    static final String TRACE_ID_ATTRIBUTE = TraceIdFilter.class.getName() + ".TRACE_ID";
+    static final String TRACE_ID_ATTRIBUTE = "io.github.dornol.webkit.traceId";
 
     private final String headerName;
 

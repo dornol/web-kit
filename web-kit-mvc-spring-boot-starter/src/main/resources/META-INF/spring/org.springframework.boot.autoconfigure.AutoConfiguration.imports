@@ -1,1 +1,2 @@
 io.github.dornol.webkit.mvc.WebKitMvcAutoConfiguration
+io.github.dornol.webkit.mvc.logging.RequestLoggingAutoConfiguration
