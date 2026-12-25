@@ -328,6 +328,52 @@ The client sends an `Idempotency-Key` header, for example a UUID, and the same o
 - Responses are stored with their body for 24 hours. Mind personal data. `Set-Cookie` is not stored.
 - Responses are held in memory until they are complete. Do not use it for streaming or large downloads.
 
+### In the client
+
+Use one key per action of the user, not per request. Create it when the action starts and keep it until the result is certain:
+
+| Result | Key |
+| --- | --- |
+| Network error or timeout | Keep it and try again. The request may have been processed |
+| 5xx, 408, 425, 429 | Keep it and try again |
+| 409 `IDEMPOTENCY_IN_PROGRESS` | Keep it and try again a little later |
+| Success, or any other 4xx | Drop it |
+| The user changes the input | Drop it. The old key would get 422 |
+
+```js
+let attempt = null;
+
+async function pay(payment) {
+  const body = JSON.stringify(payment);
+  if (attempt?.body !== body) {
+    attempt = { key: crypto.randomUUID(), body };
+  }
+
+  // After a network error, the attempt is still there for the next call.
+  const response = await fetch('/payments', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'Idempotency-Key': attempt.key },
+    body,
+  });
+  const result = await response.json();
+
+  const retryable = response.status >= 500
+    || [408, 425, 429].includes(response.status)
+    || result.code === 'IDEMPOTENCY_IN_PROGRESS';
+  if (!retryable) attempt = null;
+
+  if (!response.ok) throw result;
+  return result;
+}
+```
+
+- Automatic retries must send the same key, so do not create it inside the function that is retried, such as `mutationFn` of TanStack Query.
+- If the input changes while the result is unknown, both requests may be processed. For payments, look up the state first.
+- A reload loses the key. Where that matters, keep it in `sessionStorage` together with the order.
+- Still disable the button while a request is running.
+- `crypto.randomUUID()` only works with HTTPS or on `localhost`.
+- If the API is on another origin, allow the `Idempotency-Key` header in its CORS settings.
+
 ### Store
 
 With `spring-boot-starter-data-redis`, web-kit uses the Redis of the application. Services that share one need different `spring.application.name` values. Set a short timeout too, because the default lets requests wait for up to a minute when Redis is gone:
