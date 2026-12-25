@@ -37,7 +37,7 @@ web-kit/
 
 모든 패키지에 JSpecify `@NullMarked`를 붙이고, null을 허용하는 곳에만 `@Nullable`을 단다. core에서는 `compileOnly`로만 써서 런타임 의존성 0개를 유지한다.
 
-빌드는 Gradle Kotlin DSL을 쓴다. 배포 설정은 기존 `excel-kit` 저장소(<https://github.com/dornol/excel-kit>, 로컬 `~/IdeaProjects/excel-kit`)의 관례를 따른다.
+빌드는 Gradle Kotlin DSL을 쓴다. 배포 설정은 기존 `excel-kit` 저장소(<https://github.com/dornol/excel-kit>)의 관례를 따른다.
 
 이름만 예약: `web-kit-view-spring-boot-starter`, `web-kit-webflux-spring-boot-starter`.
 
@@ -166,6 +166,7 @@ ErrorType 매핑: INVALID 400, UNAUTHENTICATED 401, PERMISSION_DENIED 403, NOT_F
 - 언어는 앱의 `LocaleResolver`를 따른다. 기본값은 `Accept-Language`이고, 헤더가 없으면 서버의 기본 언어다.
 - 검증 메시지와 그 밖의 Spring MVC 예외는 Spring의 메시지 조회(`problemDetail.*` 등)를 그대로 따른다.
 - Boot는 기본 파일(`messages.properties`)이 있어야 `MessageSource`를 만든다. `messages_en.properties`만 있으면 동작하지 않는다는 점을 README에 적는다.
+- Boot의 기본 설정은 요청 언어의 파일이 없으면 서버 언어의 파일을 쓴다. `spring.messages.fallback-to-system-locale=false`를 README에서 권한다.
 
 ### 자동설정
 
@@ -198,22 +199,23 @@ ErrorType 매핑: INVALID 400, UNAUTHENTICATED 401, PERMISSION_DENIED 403, NOT_F
 2. core 구현과 단위 테스트
 3. 예외 핸들러와 자동설정
 4. 401/403, traceId 필터
-5. README(설치, 사용 예, 설정값)와 배포 설정. 실제 배포는 하지 않는다
+5. README(설치, 사용 예, 설정값)와 LICENSE
+6. 배포 설정(Maven Central). 1차 범위에서 미뤘다. 시작할 때 README의 설치 안내도 고친다
 
 ### 완료 조건
 
-- [ ] 예외 매핑 표의 모든 행을 status, code, detail, content-type까지 검증
-- [ ] `errors` 규격 표의 모든 행을 검증
-- [ ] 404, 405, 잘못된 JSON 요청도 같은 포맷으로 응답
-- [ ] `BusinessException`이 아닌 5xx 응답에 예외 메시지가 없음
-- [ ] security, resource server, spring-tx, validation이 각각 없는 classpath에서 앱이 기동
-- [ ] 앱의 자체 advice와 핸들러가 우선함 (`@Order` 없는 advice의 `AccessDeniedException` 처리 포함)
-- [ ] 인증 실패 401, 권한 부족 403 (`@PreAuthorize` 포함)
-- [ ] Bearer와 Basic의 401 응답에 `WWW-Authenticate` 헤더와 본문이 모두 있음
-- [ ] 고정 문구와 `ErrorCode` 메시지가 언어별로 바뀌고, 앱의 메시지가 우선함
-- [ ] tracing이 없으면 `traceId`와 헤더를 생략
-- [ ] core의 런타임 의존성이 0개
-- [ ] Boot 4.0, 4.1, 4.2에서 테스트 통과 (`./gradlew build -PtestBootVersion=<버전>`)
+- [x] 예외 매핑 표의 모든 행을 status, code, detail, content-type까지 검증
+- [x] `errors` 규격 표의 모든 행을 검증
+- [x] 404, 405, 잘못된 JSON 요청도 같은 포맷으로 응답
+- [x] `BusinessException`이 아닌 5xx 응답에 예외 메시지가 없음
+- [x] security, resource server, spring-tx, validation이 각각 없는 classpath에서 앱이 기동
+- [x] 앱의 자체 advice와 핸들러가 우선함 (`@Order` 없는 advice의 `AccessDeniedException` 처리 포함)
+- [x] 인증 실패 401, 권한 부족 403 (`@PreAuthorize` 포함)
+- [x] Bearer와 Basic의 401 응답에 `WWW-Authenticate` 헤더와 본문이 모두 있음
+- [x] 고정 문구와 `ErrorCode` 메시지가 언어별로 바뀌고, 앱의 메시지가 우선함
+- [x] tracing이 없으면 `traceId`와 헤더를 생략
+- [x] core의 런타임 의존성이 0개
+- [x] Boot 4.0, 4.1, 4.2에서 테스트 통과 (`./gradlew build -PtestBootVersion=<버전>`)
 
 ### 구현하면서 확인할 것
 

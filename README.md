@@ -1,0 +1,226 @@
+# web-kit
+
+Gives every error response of a Spring Boot application the same shape: an RFC 9457 `ProblemDetail` with a stable `code`.
+
+- **License:** MIT
+- **JDK:** 17+
+- **Spring Boot:** 4.0, 4.1, 4.2 (Spring MVC). Boot 3 and WebFlux are not supported.
+
+```json
+{
+  "title": "Conflict",
+  "status": 409,
+  "detail": "Insufficient balance",
+  "instance": "/accounts/1/withdraw",
+  "code": "INSUFFICIENT_BALANCE",
+  "traceId": "4bf92f3577b34da6a3ce929d0e0e4736"
+}
+```
+
+Successful responses are left alone.
+
+## Installation
+
+> **Not published to Maven Central yet.** Until then, use a local checkout as a Gradle composite build.
+
+```kotlin
+// settings.gradle.kts
+includeBuild("../web-kit")
+```
+
+```kotlin
+// build.gradle.kts
+implementation("io.github.dornol:web-kit-mvc-spring-boot-starter")
+```
+
+| Module | Use it in | Runtime dependencies |
+| --- | --- | --- |
+| `web-kit-core` | Domain code | None |
+| `web-kit-mvc-spring-boot-starter` | The Spring MVC application | `web-kit-core`, `spring-boot-starter-webmvc`, JSpecify |
+
+The starter configures itself. Validation, `spring-tx` and Spring Security are optional and are picked up when present.
+
+## Quick start
+
+Define errors in the domain and throw them. `web-kit-core` knows nothing about HTTP or Spring.
+
+```java
+public enum AccountError implements ErrorCode {
+    ACCOUNT_NOT_FOUND(ErrorType.NOT_FOUND, "Account not found"),
+    INSUFFICIENT_BALANCE(ErrorType.CONFLICT, "Insufficient balance");
+
+    private final ErrorType type;
+    private final String message;
+
+    AccountError(ErrorType type, String message) {
+        this.type = type;
+        this.message = message;
+    }
+
+    @Override public ErrorType type() { return type; }
+    @Override public String code() { return name(); }
+    @Override public String message() { return message; }
+}
+```
+
+```java
+throw new BusinessException(AccountError.INSUFFICIENT_BALANCE);
+```
+
+`ErrorType` only picks the status:
+
+| `ErrorType` | Status |
+| --- | --- |
+| `INVALID` | 400 |
+| `UNAUTHENTICATED` | 401 |
+| `PERMISSION_DENIED` | 403 |
+| `NOT_FOUND` | 404 |
+| `CONFLICT` | 409 |
+| `LIMIT_EXCEEDED` | 429 |
+| `INTERNAL` | 500 |
+| `EXTERNAL` | 502 |
+
+`message()` is always sent to the client, even for `INTERNAL`, so keep internal details out of it. Pass them as the `cause`; it is logged for 5xx errors.
+
+## What is handled
+
+| Exception | Status | `code` | `detail` |
+| --- | --- | --- | --- |
+| `BusinessException` | From `ErrorType` | `ErrorCode.code()` | `ErrorCode.message()` |
+| Validation failures | 400 | `VALIDATION_FAILED` | Fixed text, plus `errors` |
+| `OptimisticLockingFailureException`, `DataIntegrityViolationException` | 409 | `CONFLICT` | Fixed text |
+| Exceptions with `@ResponseStatus` | From the annotation | [By status](#default-codes) | 4xx: the reason, 5xx: fixed text |
+| Spring MVC exceptions (404, 405, malformed JSON, ...) | Spring's default | [By status](#default-codes) | 4xx: Spring's text, 5xx: fixed text |
+| Anything else | 500 | `INTERNAL_ERROR` | Fixed text |
+
+5xx errors are logged as `ERROR` with the stack trace, 4xx errors as `WARN`. Except for `BusinessException`, exception messages of 5xx errors never reach the client.
+
+Good to know:
+
+- Only the outermost exception counts. A `BusinessException` wrapped in another exception is answered with 500.
+- `ConstraintViolationException` is always 400, even when a service was called with wrong values because of a server bug.
+- Exceptions thrown in servlet filters go to `/error` as usual and are not converted.
+
+### Validation errors
+
+```json
+{
+  "title": "Bad Request",
+  "status": 400,
+  "detail": "The request is not valid",
+  "instance": "/orders",
+  "code": "VALIDATION_FAILED",
+  "errors": [{ "field": "items[0].quantity", "message": "must be greater than or equal to 1" }]
+}
+```
+
+`field` is missing when the error is about the whole object. Rejected values are neither returned nor logged.
+
+Add `spring-boot-starter-validation` to the application. Without it, Spring ignores `@Valid`.
+
+Malformed JSON and missing or mistyped request parameters fail before validation. They are answered with `BAD_REQUEST` and have no `errors`.
+
+### Default codes
+
+| Status | `code` | Status | `code` |
+| --- | --- | --- | --- |
+| 400 | `BAD_REQUEST` | 415 | `UNSUPPORTED_MEDIA_TYPE` |
+| 401 | `UNAUTHORIZED` | 422 | `UNPROCESSABLE_CONTENT` |
+| 403 | `FORBIDDEN` | 429 | `TOO_MANY_REQUESTS` |
+| 404 | `NOT_FOUND` | 500 | `INTERNAL_ERROR` |
+| 405 | `METHOD_NOT_ALLOWED` | 502 | `BAD_GATEWAY` |
+| 406 | `NOT_ACCEPTABLE` | 503 | `SERVICE_UNAVAILABLE` |
+| 409 | `CONFLICT` | Other 4xx | `CLIENT_ERROR` |
+| 413 | `CONTENT_TOO_LARGE` | Other 5xx | `INTERNAL_ERROR` |
+
+## Spring Security
+
+web-kit provides an `AuthenticationEntryPoint` and an `AccessDeniedHandler`, but **you have to connect them**. It never creates a `SecurityFilterChain`.
+
+```java
+@Bean
+SecurityFilterChain chain(HttpSecurity http, AuthenticationEntryPoint entryPoint,
+        AccessDeniedHandler deniedHandler) throws Exception {
+    return http
+            .authorizeHttpRequests(requests -> requests.anyRequest().authenticated())
+            .oauth2ResourceServer(server -> server.jwt(jwt -> { })
+                    .authenticationEntryPoint(entryPoint).accessDeniedHandler(deniedHandler))
+            .exceptionHandling(handling -> handling
+                    .authenticationEntryPoint(entryPoint).accessDeniedHandler(deniedHandler))
+            .build();
+}
+```
+
+With the OAuth2 resource server on the classpath, the default beans send the usual `WWW-Authenticate: Bearer` header.
+
+For HTTP Basic, wrap the entry point yourself, and pass it to `httpBasic` as well:
+
+```java
+@Bean
+ProblemAuthenticationEntryPoint entryPoint(ProblemResponseWriter writer) {
+    var basic = new BasicAuthenticationEntryPoint();
+    basic.setRealmName("my-app");
+    return new ProblemAuthenticationEntryPoint(writer, basic);
+}
+```
+
+Entry points that redirect to a login page are not supported.
+
+## Trace id
+
+When tracing puts a `traceId` into the MDC, as Micrometer Tracing does, error bodies contain it and every response has an `X-Trace-Id` header. It is the same id as in the logs. web-kit never creates one, so without tracing both are left out.
+
+```kotlin
+implementation("org.springframework.boot:spring-boot-starter-opentelemetry")
+```
+
+## Messages and languages
+
+The fixed texts are built in for English and Korean; other languages get English. The language comes from the `LocaleResolver` of the application, by default the `Accept-Language` header.
+
+Override the texts or translate error codes in the `messages.properties` files of the application:
+
+```properties
+# messages_ko.properties
+web-kit.error.INSUFFICIENT_BALANCE=잔액이 부족합니다
+```
+
+| Key | Used for |
+| --- | --- |
+| `web-kit.error.<code>` | `BusinessException`. Falls back to `ErrorCode.message()`. |
+| `web-kit.detail.validation-failed` | Validation failures |
+| `web-kit.detail.conflict` | Data conflicts |
+| `web-kit.detail.server-error` | 5xx |
+| `web-kit.detail.unauthorized` | 401 from Spring Security |
+| `web-kit.detail.forbidden` | 403 from Spring Security |
+| `web-kit.message.type-mismatch` | `errors[].message` when a form value has the wrong type |
+
+- Spring Boot needs the base file `messages.properties`, even an empty one. With only `messages_ko.properties` it ignores the messages.
+- Set `spring.messages.fallback-to-system-locale=false`. By default, Spring Boot answers a language without its own file in the language of the server: on a Korean server, an English request would get the text of `messages_ko.properties`.
+- Requests without `Accept-Language` get the default language of the server. Set `spring.web.locale` to choose it.
+
+## Configuration
+
+| Property | Default | Description |
+| --- | --- | --- |
+| `web-kit.enabled` | `true` | Turns web-kit off. Its Spring Security beans disappear too, so a filter chain that injects them no longer starts. |
+| `web-kit.trace-id.header-name` | `X-Trace-Id` | Name of the trace id header |
+
+## Customizing
+
+- **Your own `@ExceptionHandler` wins.** A `@RestControllerAdvice` of the application comes first, even without `@Order`.
+- **A `ResponseEntityExceptionHandler` bean replaces the one of web-kit completely**, including the handling of `BusinessException`.
+- Your own `AuthenticationEntryPoint` or `AccessDeniedHandler` bean replaces the default of the same type.
+
+## Build
+
+```bash
+./gradlew build                            # compile and test with Boot 4.0
+./gradlew build -PtestBootVersion=4.2.1    # test with another Boot version
+```
+
+`docs/PLAN.md` describes the design (in Korean).
+
+## License
+
+[MIT](LICENSE)
