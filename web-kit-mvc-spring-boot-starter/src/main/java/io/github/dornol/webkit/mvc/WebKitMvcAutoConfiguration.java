@@ -1,5 +1,6 @@
 package io.github.dornol.webkit.mvc;
 
+import io.micrometer.core.instrument.MeterRegistry;
 import jakarta.validation.ConstraintViolationException;
 import java.util.Set;
 import org.springframework.beans.factory.ObjectProvider;
@@ -53,9 +54,16 @@ public final class WebKitMvcAutoConfiguration {
     @ConditionalOnMissingBean(ResponseEntityExceptionHandler.class)
     WebKitExceptionHandler webKitExceptionHandler(
             ObjectProvider<ExceptionMapper> mappers,
-            ObjectProvider<SecurityFilterExceptions> securityFilterExceptions, WebKitMessages messages) {
+            ObjectProvider<SecurityFilterExceptions> securityFilterExceptions, WebKitMessages messages,
+            ErrorRecorder recorder) {
         return new WebKitExceptionHandler(
-                mappers.orderedStream().toList(), securityFilterExceptions.getIfAvailable(), messages);
+                mappers.orderedStream().toList(), securityFilterExceptions.getIfAvailable(), messages,
+                recorder);
+    }
+
+    @Bean
+    ErrorRecorder webKitErrorRecorder(ObjectProvider<ErrorReporter> reporters, ObjectProvider<ErrorMetrics> metrics) {
+        return new ErrorRecorder(reporters, metrics.getIfAvailable());
     }
 
     /** The application context is the message source that uses the messages of the application. */
@@ -67,9 +75,10 @@ public final class WebKitMvcAutoConfiguration {
     @Bean
     @ConditionalOnMissingBean(value = ErrorController.class, search = SearchStrategy.CURRENT)
     ProblemErrorController webKitErrorController(ObjectProvider<ErrorAttributes> errorAttributes,
-            WebProperties properties, ObjectProvider<ErrorViewResolver> viewResolvers, WebKitMessages messages) {
+            WebProperties properties, ObjectProvider<ErrorViewResolver> viewResolvers, WebKitMessages messages,
+            ErrorRecorder recorder) {
         return new ProblemErrorController(errorAttributes.getIfAvailable(DefaultErrorAttributes::new),
-                properties.getError(), viewResolvers.orderedStream().toList(), messages);
+                properties.getError(), viewResolvers.orderedStream().toList(), messages, recorder);
     }
 
     @Bean
@@ -101,6 +110,16 @@ public final class WebKitMvcAutoConfiguration {
     }
 
     @Configuration(proxyBeanMethods = false)
+    @ConditionalOnClass(MeterRegistry.class)
+    static class MetricsConfiguration {
+
+        @Bean
+        ErrorMetrics webKitErrorMetrics(ObjectProvider<MeterRegistry> registry) {
+            return new ErrorMetrics(registry);
+        }
+    }
+
+    @Configuration(proxyBeanMethods = false)
     @ConditionalOnClass(AccessDeniedException.class)
     static class SecurityConfiguration {
 
@@ -118,9 +137,11 @@ public final class WebKitMvcAutoConfiguration {
         @Bean
         ProblemResponseWriter webKitProblemResponseWriter(WebKitMessages messages,
                 @Qualifier("requestMappingHandlerAdapter") ObjectProvider<RequestMappingHandlerAdapter> adapter,
-                @Qualifier(DispatcherServlet.LOCALE_RESOLVER_BEAN_NAME) ObjectProvider<LocaleResolver> resolver) {
+                @Qualifier(DispatcherServlet.LOCALE_RESOLVER_BEAN_NAME) ObjectProvider<LocaleResolver> resolver,
+                ErrorRecorder recorder) {
             return new ProblemResponseWriter(
-                    messages, () -> adapter.getObject().getMessageConverters(), resolver::getIfAvailable);
+                    messages, () -> adapter.getObject().getMessageConverters(), resolver::getIfAvailable,
+                    recorder);
         }
 
         @Bean

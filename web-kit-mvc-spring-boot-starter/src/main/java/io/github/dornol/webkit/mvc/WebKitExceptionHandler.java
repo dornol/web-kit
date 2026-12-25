@@ -44,12 +44,15 @@ class WebKitExceptionHandler extends ResponseEntityExceptionHandler {
     private final List<ExceptionMapper> mappers;
     private final @Nullable SecurityFilterExceptions securityFilterExceptions;
     private final WebKitMessages messages;
+    private final ErrorRecorder recorder;
 
     WebKitExceptionHandler(List<ExceptionMapper> mappers,
-            @Nullable SecurityFilterExceptions securityFilterExceptions, WebKitMessages messages) {
+            @Nullable SecurityFilterExceptions securityFilterExceptions, WebKitMessages messages,
+            ErrorRecorder recorder) {
         this.mappers = mappers;
         this.securityFilterExceptions = securityFilterExceptions;
         this.messages = messages;
+        this.recorder = recorder;
     }
 
     @ExceptionHandler(BusinessException.class)
@@ -134,6 +137,9 @@ class WebKitExceptionHandler extends ResponseEntityExceptionHandler {
             problem.setDetail(messages.get(WebKitMessages.SERVER_ERROR));
         }
         log(ex, body, status, logStackTrace);
+        if (request instanceof ServletWebRequest servletRequest) {
+            recorder.record(servletRequest.getRequest(), status.value(), Problems.code(body, status), ex);
+        }
         return super.handleExceptionInternal(ex, body, headers, status, request);
     }
 
@@ -149,11 +155,10 @@ class WebKitExceptionHandler extends ResponseEntityExceptionHandler {
     }
 
     private void log(Exception ex, @Nullable Object body, HttpStatusCode status, boolean logStackTrace) {
-        Object code = Problems.property(body, Problems.CODE);
         Object errors = Problems.property(body, Problems.ERRORS);
         // Validation exceptions print rejected values, which may be secrets. Log only fields and messages.
         String cause = errors != null ? ex.getClass().getName() + ": " + errors : ex.toString();
-        String message = status.value() + " " + (code != null ? code : ProblemCodes.of(status)) + " "
+        String message = status.value() + " " + Problems.code(body, status) + " "
                 + LogFormatUtils.formatValue(cause, -1, true);
         if (status.is5xxServerError() && !DisconnectedClientHelper.isClientDisconnectedException(ex)) {
             logger.error(message, ex);

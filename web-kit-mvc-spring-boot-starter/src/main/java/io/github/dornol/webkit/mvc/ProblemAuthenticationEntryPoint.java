@@ -53,7 +53,7 @@ public final class ProblemAuthenticationEntryPoint implements AuthenticationEntr
             delegate.commence(request, new StatusOnlyResponse(response), exception);
         }
         if (!response.isCommitted()) {
-            writer.write(request, response, HttpStatusCode.valueOf(response.getStatus()));
+            writer.write(request, response, HttpStatusCode.valueOf(response.getStatus()), exception);
         }
     }
 }

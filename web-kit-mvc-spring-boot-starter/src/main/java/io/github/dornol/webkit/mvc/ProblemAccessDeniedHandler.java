@@ -52,7 +52,7 @@ public final class ProblemAccessDeniedHandler implements AccessDeniedHandler {
             delegate.handle(request, new StatusOnlyResponse(response), exception);
         }
         if (!response.isCommitted()) {
-            writer.write(request, response, HttpStatusCode.valueOf(response.getStatus()));
+            writer.write(request, response, HttpStatusCode.valueOf(response.getStatus()), exception);
         }
     }
 }

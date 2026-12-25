@@ -16,6 +16,7 @@ dependencies {
     // 선택 의존성. 앱의 classpath에 있을 때만 활성화한다.
     compileOnly(platform(libs.spring.boot.dependencies))
     compileOnly("org.springframework:spring-tx")
+    compileOnly("io.micrometer:micrometer-core")
     compileOnly("jakarta.validation:jakarta.validation-api")
     compileOnly("org.springframework.security:spring-security-web")
     compileOnly("org.springframework.security:spring-security-oauth2-resource-server")
@@ -39,6 +40,7 @@ testing {
                 implementation("org.springframework.boot:spring-boot-starter-security-oauth2-resource-server")
                 implementation("org.springframework.boot:spring-boot-micrometer-tracing-opentelemetry")
                 implementation("io.micrometer:micrometer-tracing-bridge-otel")
+                implementation("io.micrometer:micrometer-core")
                 implementation("org.springframework.security:spring-security-test")
                 implementation("org.springframework:spring-tx")
                 runtimeOnly("org.junit.platform:junit-platform-launcher")

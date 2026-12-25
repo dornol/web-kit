@@ -208,6 +208,26 @@ When tracing puts a `traceId` into the MDC, as Micrometer Tracing does, error bo
 implementation("org.springframework.boot:spring-boot-starter-opentelemetry")
 ```
 
+## Alerts and metrics
+
+Register an `ErrorReporter` bean to be told about every 5xx response, including those from servlet filters:
+
+```java
+@Bean
+ErrorReporter slackReporter(SlackClient slack) {
+    return report -> slack.sendAsync(report.method() + " " + report.path()
+            + " failed with " + report.code() + ", traceId=" + report.traceId());
+}
+```
+
+web-kit only calls the bean. `SlackClient` stands for whatever your application uses to send messages.
+
+It runs once per request on the request thread, so do slow work asynchronously. If it throws, web-kit logs a warning and answers as usual. It is not called for 4xx responses or when the client has disconnected.
+
+With Micrometer, web-kit counts 4xx and 5xx responses in `web-kit.errors`, tagged with `code` and `status`. Set `management.metrics.enable.web-kit=false` to turn it off.
+
+401 and 403 responses are counted only when the beans for [Spring Security](#spring-security) are connected.
+
 ## Messages and languages
 
 The fixed texts are built in for English and Korean; other languages get English. The language comes from the `LocaleResolver` of the application, by default the `Accept-Language` header.

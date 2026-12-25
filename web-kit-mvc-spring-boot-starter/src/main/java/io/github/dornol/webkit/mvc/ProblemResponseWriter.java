@@ -26,19 +26,23 @@ public final class ProblemResponseWriter {
     private final WebKitMessages messages;
     private final Supplier<List<HttpMessageConverter<?>>> converters;
     private final Supplier<@Nullable LocaleResolver> localeResolver;
+    private final ErrorRecorder recorder;
 
     /** The suppliers are asked per request, since the security filter chain is created before Spring MVC. */
     ProblemResponseWriter(WebKitMessages messages, Supplier<List<HttpMessageConverter<?>>> converters,
-            Supplier<@Nullable LocaleResolver> localeResolver) {
+            Supplier<@Nullable LocaleResolver> localeResolver, ErrorRecorder recorder) {
         this.messages = messages;
         this.converters = converters;
         this.localeResolver = localeResolver;
+        this.recorder = recorder;
     }
 
-    void write(HttpServletRequest request, HttpServletResponse response, HttpStatusCode status) throws IOException {
+    void write(HttpServletRequest request, HttpServletResponse response, HttpStatusCode status,
+            Exception exception) throws IOException {
         ProblemDetail problem = ProblemDetail.forStatus(status);
         problem.setDetail(detail(request, status));
         Problems.complete(problem, status, request);
+        recorder.record(request, status.value(), Problems.code(problem, status), exception);
 
         response.resetBuffer();
         response.setStatus(status.value());

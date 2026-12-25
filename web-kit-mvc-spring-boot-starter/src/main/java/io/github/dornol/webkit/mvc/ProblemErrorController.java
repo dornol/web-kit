@@ -3,6 +3,7 @@ package io.github.dornol.webkit.mvc;
 import io.github.dornol.webkit.core.BusinessException;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -16,6 +17,7 @@ import org.springframework.http.MediaType;
 import org.springframework.http.ProblemDetail;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.context.request.ServletWebRequest;
+import org.springframework.web.servlet.ModelAndView;
 
 /**
  * Answers errors that never reached Spring MVC, such as exceptions in servlet filters and {@code sendError} calls.
@@ -25,12 +27,21 @@ class ProblemErrorController extends BasicErrorController {
 
     private final ErrorAttributes errorAttributes;
     private final WebKitMessages messages;
+    private final ErrorRecorder recorder;
 
     ProblemErrorController(ErrorAttributes errorAttributes, ErrorProperties errorProperties,
-            List<ErrorViewResolver> errorViewResolvers, WebKitMessages messages) {
+            List<ErrorViewResolver> errorViewResolvers, WebKitMessages messages, ErrorRecorder recorder) {
         super(errorAttributes, errorProperties, errorViewResolvers);
         this.errorAttributes = errorAttributes;
         this.messages = messages;
+        this.recorder = recorder;
+    }
+
+    @Override
+    public ModelAndView errorHtml(HttpServletRequest request, HttpServletResponse response) {
+        HttpStatus status = getStatus(request);
+        recorder.record(request, status.value(), ProblemCodes.of(status), exception(request));
+        return super.errorHtml(request, response);
     }
 
     @Override
@@ -39,8 +50,9 @@ class ProblemErrorController extends BasicErrorController {
         if (!status.isError()) {
             return super.error(request);
         }
+        Throwable exception = exception(request);
         ProblemDetail problem;
-        if (exception(request) instanceof BusinessException ex) {
+        if (exception instanceof BusinessException ex) {
             // The container only knows 500 for exceptions, but the error code says more.
             problem = Problems.of(ex, messages);
         }
@@ -50,6 +62,7 @@ class ProblemErrorController extends BasicErrorController {
         }
         HttpStatus responseStatus = HttpStatus.valueOf(problem.getStatus());
         Problems.complete(problem, responseStatus, request);
+        recorder.record(request, responseStatus.value(), Problems.code(problem, responseStatus), exception);
         return ResponseEntity.status(responseStatus)
                 .contentType(MediaType.APPLICATION_PROBLEM_JSON).body(toMap(problem));
     }

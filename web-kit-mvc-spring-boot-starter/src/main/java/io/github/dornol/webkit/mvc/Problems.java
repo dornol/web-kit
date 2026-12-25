@@ -114,7 +114,7 @@ final class Problems {
     }
 
     /** In an error dispatch the request is for {@code /error}, and the failed one is in an attribute. */
-    private static String requestUri(HttpServletRequest request) {
+    static String requestUri(HttpServletRequest request) {
         return request.getDispatcherType() == DispatcherType.ERROR
                 && request.getAttribute(RequestDispatcher.ERROR_REQUEST_URI) instanceof String uri
                 ? uri : request.getRequestURI();
@@ -124,11 +124,17 @@ final class Problems {
      * Prefers the id that {@link TraceIdFilter} sent as header. In an error dispatch the MDC is empty, or has the id
      * of an unrelated trace started by the observations of Spring Security.
      */
-    private static @Nullable String traceId(@Nullable HttpServletRequest request) {
+    static @Nullable String traceId(@Nullable HttpServletRequest request) {
         if (request != null && request.getAttribute(TraceIdFilter.TRACE_ID_ATTRIBUTE) instanceof String traceId) {
             return traceId;
         }
         return MDC.get(TRACE_ID);
+    }
+
+    /** Returns the code of the body, or the default code of the status. */
+    static String code(@Nullable Object body, HttpStatusCode status) {
+        Object code = property(body, CODE);
+        return code != null ? code.toString() : ProblemCodes.of(status);
     }
 
     static @Nullable Object property(@Nullable Object body, String name) {
