@@ -9,9 +9,16 @@ import org.springframework.boot.autoconfigure.condition.ConditionalOnBooleanProp
 import org.springframework.boot.autoconfigure.condition.ConditionalOnClass;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnWebApplication;
+import org.springframework.boot.autoconfigure.condition.SearchStrategy;
+import org.springframework.boot.autoconfigure.web.WebProperties;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.boot.web.servlet.FilterRegistrationBean;
 import org.springframework.boot.webmvc.autoconfigure.WebMvcAutoConfiguration;
+import org.springframework.boot.webmvc.autoconfigure.error.ErrorMvcAutoConfiguration;
+import org.springframework.boot.webmvc.autoconfigure.error.ErrorViewResolver;
+import org.springframework.boot.webmvc.error.DefaultErrorAttributes;
+import org.springframework.boot.webmvc.error.ErrorAttributes;
+import org.springframework.boot.webmvc.error.ErrorController;
 import org.springframework.context.ApplicationContext;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -33,7 +40,7 @@ import org.springframework.web.servlet.mvc.method.annotation.ResponseEntityExcep
  * <p>Set {@code web-kit.enabled=false} to turn it off. The exception handler also backs off when the application has
  * its own {@link ResponseEntityExceptionHandler} bean.
  */
-@AutoConfiguration(before = WebMvcAutoConfiguration.class)
+@AutoConfiguration(before = {WebMvcAutoConfiguration.class, ErrorMvcAutoConfiguration.class})
 @ConditionalOnWebApplication(type = ConditionalOnWebApplication.Type.SERVLET)
 @ConditionalOnBooleanProperty(name = "web-kit.enabled", matchIfMissing = true)
 @EnableConfigurationProperties(TraceIdProperties.class)
@@ -55,6 +62,14 @@ public final class WebKitMvcAutoConfiguration {
     @Bean
     WebKitMessages webKitMessages(ApplicationContext context) {
         return new WebKitMessages(context);
+    }
+
+    @Bean
+    @ConditionalOnMissingBean(value = ErrorController.class, search = SearchStrategy.CURRENT)
+    ProblemErrorController webKitErrorController(ObjectProvider<ErrorAttributes> errorAttributes,
+            WebProperties properties, ObjectProvider<ErrorViewResolver> viewResolvers, WebKitMessages messages) {
+        return new ProblemErrorController(errorAttributes.getIfAvailable(DefaultErrorAttributes::new),
+                properties.getError(), viewResolvers.orderedStream().toList(), messages);
     }
 
     @Bean

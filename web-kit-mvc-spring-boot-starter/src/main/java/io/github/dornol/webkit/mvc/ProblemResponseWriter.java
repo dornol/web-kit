@@ -36,7 +36,8 @@ public final class ProblemResponseWriter {
     }
 
     void write(HttpServletRequest request, HttpServletResponse response, HttpStatusCode status) throws IOException {
-        ProblemDetail problem = ProblemDetail.forStatusAndDetail(status, detail(request, status));
+        ProblemDetail problem = ProblemDetail.forStatus(status);
+        problem.setDetail(detail(request, status));
         Problems.complete(problem, status, request);
 
         response.resetBuffer();
@@ -54,18 +55,14 @@ public final class ProblemResponseWriter {
     }
 
     /** Spring MVC has not set the locale yet, so ask the locale resolver of the application. */
-    private String detail(HttpServletRequest request, HttpStatusCode status) {
+    private @Nullable String detail(HttpServletRequest request, HttpStatusCode status) {
         LocaleContext previous = LocaleContextHolder.getLocaleContext();
         LocaleResolver resolver = localeResolver.get();
         try {
             if (resolver != null) {
                 LocaleContextHolder.setLocale(resolver.resolveLocale(request));
             }
-            return messages.get(switch (status.value()) {
-                case 401 -> WebKitMessages.UNAUTHORIZED;
-                case 403 -> WebKitMessages.FORBIDDEN;
-                default -> status.is4xxClientError() ? WebKitMessages.VALIDATION_FAILED : WebKitMessages.SERVER_ERROR;
-            });
+            return Problems.fixedDetail(status, messages);
         }
         finally {
             LocaleContextHolder.setLocaleContext(previous);

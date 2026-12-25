@@ -2,6 +2,9 @@ package io.github.dornol.webkit.mvc;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import jakarta.servlet.DispatcherType;
+import jakarta.servlet.Filter;
+import jakarta.servlet.http.HttpServletRequest;
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
@@ -13,6 +16,7 @@ import org.springframework.boot.autoconfigure.EnableAutoConfiguration;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.context.SpringBootTest.WebEnvironment;
 import org.springframework.boot.test.web.server.LocalServerPort;
+import org.springframework.boot.web.servlet.FilterRegistrationBean;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Import;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
@@ -32,7 +36,8 @@ class TracingTest {
     int port;
 
     @ParameterizedTest
-    @CsvSource({"/open/ok, 200", "/open/fail, 500", "/open/missing, 404", "/secured, 401"})
+    @CsvSource({"/open/ok, 200", "/open/fail, 500", "/open/missing, 404", "/secured, 401",
+            "/open/filter, 500", "/secured/filter, 500"})
     void headerAndBodyCarryTheTraceIdOfTheRequest(String path, int status) throws Exception {
         HttpRequest request = HttpRequest.newBuilder(URI.create("http://localhost:" + port + path))
                 .header("traceparent", "00-" + TRACE_ID + "-00f067aa0ba902b7-01").build();
@@ -45,6 +50,7 @@ class TracingTest {
         if (status != 200) {
             assertThat(response.headers().firstValue("Content-Type").orElseThrow())
                     .startsWith("application/problem+json");
+            assertThat(response.body()).contains("\"instance\":\"" + path + "\"");
             assertThat(response.body()).contains("\"traceId\":\"" + TRACE_ID + "\"");
         }
     }
@@ -53,10 +59,24 @@ class TracingTest {
     @EnableAutoConfiguration
     @Import(TestController.class)
     static class App {
+        /** Fails before Spring Security and Spring MVC see the request. */
+        @Bean
+        FilterRegistrationBean<Filter> failingFilter() {
+            var registration = new FilterRegistrationBean<Filter>((request, response, chain) -> {
+                if (((HttpServletRequest) request).getRequestURI().endsWith("/filter")) {
+                    throw new IllegalStateException();
+                }
+                chain.doFilter(request, response);
+            });
+            registration.setOrder(-200);
+            return registration;
+        }
+
         @Bean
         SecurityFilterChain chain(HttpSecurity http, AuthenticationEntryPoint entryPoint) throws Exception {
             return http
                     .authorizeHttpRequests(requests -> requests
+                            .dispatcherTypeMatchers(DispatcherType.ERROR).permitAll()
                             .requestMatchers("/open/**").permitAll().anyRequest().authenticated())
                     .exceptionHandling(handling -> handling.authenticationEntryPoint(entryPoint)).build();
         }

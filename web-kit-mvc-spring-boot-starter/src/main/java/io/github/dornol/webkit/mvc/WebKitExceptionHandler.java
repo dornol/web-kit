@@ -1,8 +1,6 @@
 package io.github.dornol.webkit.mvc;
 
 import io.github.dornol.webkit.core.BusinessException;
-import io.github.dornol.webkit.core.ErrorCode;
-import io.github.dornol.webkit.core.ErrorType;
 import jakarta.servlet.http.HttpServletRequest;
 import java.util.ArrayList;
 import java.util.List;
@@ -56,10 +54,8 @@ class WebKitExceptionHandler extends ResponseEntityExceptionHandler {
 
     @ExceptionHandler(BusinessException.class)
     @Nullable ResponseEntity<Object> handleBusinessException(BusinessException ex, WebRequest request) {
-        ErrorCode errorCode = ex.errorCode();
-        HttpStatus status = status(errorCode.type());
-        ProblemDetail body = ProblemDetail.forStatusAndDetail(status, messages.get(errorCode));
-        body.setProperty(Problems.CODE, errorCode.code());
+        ProblemDetail body = Problems.of(ex.errorCode(), messages);
+        HttpStatusCode status = HttpStatusCode.valueOf(body.getStatus());
         return handleExceptionInternal(ex, body, new HttpHeaders(), status, request);
     }
 
@@ -198,18 +194,5 @@ class WebKitExceptionHandler extends ResponseEntityExceptionHandler {
                 ? messageSource.getMessage(resolvable, LocaleContextHolder.getLocale())
                 : resolvable.getDefaultMessage();
         return message != null ? message : messages.get(WebKitMessages.VALIDATION_FAILED);
-    }
-
-    private static HttpStatus status(ErrorType type) {
-        return switch (type) {
-            case INVALID -> HttpStatus.BAD_REQUEST;
-            case UNAUTHENTICATED -> HttpStatus.UNAUTHORIZED;
-            case PERMISSION_DENIED -> HttpStatus.FORBIDDEN;
-            case NOT_FOUND -> HttpStatus.NOT_FOUND;
-            case CONFLICT -> HttpStatus.CONFLICT;
-            case LIMIT_EXCEEDED -> HttpStatus.TOO_MANY_REQUESTS;
-            case EXTERNAL -> HttpStatus.BAD_GATEWAY;
-            case INTERNAL -> HttpStatus.INTERNAL_SERVER_ERROR;
-        };
     }
 }

@@ -16,6 +16,9 @@ final class TraceIdFilter extends OncePerRequestFilter {
     /** Inside the observation filter of Boot (highest + 1), which opens the trace, and outside Spring Security. */
     static final int ORDER = Ordered.HIGHEST_PRECEDENCE + 10;
 
+    /** Keeps the trace id for the error dispatch, which runs outside the original trace. */
+    static final String TRACE_ID_ATTRIBUTE = TraceIdFilter.class.getName() + ".TRACE_ID";
+
     private final String headerName;
 
     TraceIdFilter(String headerName) {
@@ -29,6 +32,7 @@ final class TraceIdFilter extends OncePerRequestFilter {
         if (StringUtils.hasLength(traceId)) {
             // Set before the chain runs, because the response may be committed afterwards.
             response.setHeader(headerName, traceId);
+            request.setAttribute(TRACE_ID_ATTRIBUTE, traceId);
         }
         chain.doFilter(request, response);
     }

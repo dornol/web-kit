@@ -92,6 +92,7 @@ throw new BusinessException(AccountError.INSUFFICIENT_BALANCE);
 | Exceptions with `@ResponseStatus` | From the annotation | [By status](#default-codes) | 4xx: the reason, 5xx: fixed text |
 | Spring MVC exceptions (404, 405, malformed JSON, ...) | Spring's default | [By status](#default-codes) | 4xx: Spring's text, 5xx: fixed text |
 | Anything else | 500 | `INTERNAL_ERROR` | Fixed text |
+| Errors outside Spring MVC: exceptions in servlet filters, `sendError` | From the response, or from `ErrorType` for a `BusinessException` | [By status](#default-codes), or `ErrorCode.code()` | Fixed text or none, or `ErrorCode.message()` |
 
 5xx errors are logged as `ERROR` with the stack trace, 4xx errors as `WARN`. Except for `BusinessException`, exception messages of 5xx errors never reach the client.
 
@@ -99,7 +100,8 @@ Good to know:
 
 - Only the outermost exception counts. A `BusinessException` wrapped in another exception is answered with 500.
 - `ConstraintViolationException` is always 400, even when a service was called with wrong values because of a server bug.
-- Exceptions thrown in servlet filters go to `/error` as usual and are not converted.
+- Errors outside Spring MVC arrive at `/error`, where browsers that ask for HTML still get the error page of Spring Boot.
+- Requests that the servlet container rejects itself, such as malformed HTTP, are not converted.
 
 ### Validation errors
 
@@ -142,7 +144,9 @@ web-kit provides an `AuthenticationEntryPoint` and an `AccessDeniedHandler`, but
 SecurityFilterChain chain(HttpSecurity http, AuthenticationEntryPoint entryPoint,
         AccessDeniedHandler deniedHandler) throws Exception {
     return http
-            .authorizeHttpRequests(requests -> requests.anyRequest().authenticated())
+            .authorizeHttpRequests(requests -> requests
+                    .dispatcherTypeMatchers(DispatcherType.ERROR).permitAll()
+                    .anyRequest().authenticated())
             .oauth2ResourceServer(server -> server.jwt(jwt -> { })
                     .authenticationEntryPoint(entryPoint).accessDeniedHandler(deniedHandler))
             .exceptionHandling(handling -> handling
@@ -150,6 +154,8 @@ SecurityFilterChain chain(HttpSecurity http, AuthenticationEntryPoint entryPoint
             .build();
 }
 ```
+
+Permit `DispatcherType.ERROR`. Otherwise Spring Security also protects `/error`, and an exception in a filter is answered with 401 instead of 500.
 
 With the OAuth2 resource server on the classpath, the default beans send the usual `WWW-Authenticate: Bearer` header.
 
@@ -210,6 +216,7 @@ web-kit.error.INSUFFICIENT_BALANCE=잔액이 부족합니다
 
 - **Your own `@ExceptionHandler` wins.** A `@RestControllerAdvice` of the application comes first, even without `@Order`.
 - **A `ResponseEntityExceptionHandler` bean replaces the one of web-kit completely**, including the handling of `BusinessException`.
+- An `ErrorController` bean of the application replaces the one of web-kit.
 - Your own `AuthenticationEntryPoint` or `AccessDeniedHandler` bean replaces the default of the same type.
 
 ## Build

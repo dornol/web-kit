@@ -6,12 +6,12 @@
 
 `web-kit`은 Spring Boot 앱의 에러 응답을 `ProblemDetail` 하나로 통일하는 라이브러리다. 1차 배포는 `core`와 `mvc` starter 두 개다.
 
-| 1차에 포함                | 1차에서 제외                                |
-| ------------------------- | ------------------------------------------- |
-| 예외 타입, 전역 예외 처리 | SSR(view), WebFlux 모듈                     |
-| 검증 에러 포맷            | `/error` 대체 (필터에서 난 일반 예외)       |
-| 401/403 포맷, 다국어      | 메시지 파라미터, 부가 데이터                |
-| traceId 본문·헤더 노출    | 요청/응답 로깅, 동시 실행 제한(`guard-kit`) |
+| 1차에 포함                          | 1차에서 제외                 |
+| ----------------------------------- | ---------------------------- |
+| 예외 타입, 전역 예외 처리, `/error` | SSR(view), WebFlux 모듈      |
+| 검증 에러 포맷                      | 요청/응답 로깅               |
+| 401/403 포맷, 다국어                | 메시지 파라미터, 부가 데이터 |
+| traceId 본문·헤더 노출              | 동시 실행 제한(`guard-kit`)  |
 
 ### 전제
 
@@ -71,7 +71,7 @@ public class BusinessException extends RuntimeException {
 
 ## mvc starter 동작
 
-MVC에서 처리되는 에러와 401/403 응답은 `application/problem+json`이고 `code`를 가진다. 필터에서 난 일반 예외는 `/error`로 가므로 대상이 아니다. `traceId`는 MDC에 값이 있을 때만 넣는다.
+MVC에서 처리되는 에러, 401/403, `/error`의 응답은 `application/problem+json`이고 `code`를 가진다. HTML을 요청한 브라우저의 `/error`와, 서블릿 컨테이너가 직접 거절한 요청(깨진 HTTP 요청 등)은 대상이 아니다. `traceId`는 MDC에 값이 있을 때만 넣는다.
 
 ```json
 {
@@ -147,6 +147,18 @@ ErrorType 매핑: INVALID 400, UNAUTHENTICATED 401, PERMISSION_DENIED 403, NOT_F
 - 선택 의존성의 예외(`ConstraintViolationException`, DB 예외)는 핸들러 메서드에 선언하지 않는다. 해당 라이브러리가 없으면 클래스 로딩이 깨진다. catch-all이 조건부로 등록된 매퍼에 위임한다.
 - 클라이언트 연결 끊김은 error로 남기지 않는다. `AsyncRequestNotUsableException`은 무시하고, 그 밖의 연결 끊김(`Broken pipe` 등)은 스택트레이스 없이 warn으로 남긴다.
 
+### `/error`
+
+필터에서 난 예외와 `sendError` 호출은 서블릿 컨테이너가 `/error`로 넘긴다. Boot의 `BasicErrorController`를 상속한 `ProblemErrorController`가 JSON 응답만 바꾼다.
+
+- HTML을 요청하면 Boot의 에러 페이지를 그대로 쓴다.
+- 앱에 `ErrorController` 빈이 있으면 물러난다.
+- 필터에서 던진 `BusinessException`은 `ErrorCode`의 status, code, 메시지로 응답한다. `ServletException`으로 감싼 경우만 안쪽을 본다.
+- 그 밖에는 status만 믿는다. 400, 401, 403, 5xx의 `detail`은 고정 문구이고 나머지는 생략한다. 예외 메시지와 `sendError`의 메시지는 노출하지 않는다.
+- `instance`는 `/error`가 아니라 원래 요청 경로다.
+- `traceId`는 `TraceIdFilter`가 요청에 보관한 값을 쓴다. `/error` 처리 중의 MDC는 비어 있거나, Spring Security의 관측이 새로 만든 다른 traceId를 갖고 있다.
+- Security를 쓰는 앱은 `DispatcherType.ERROR`를 허용해야 한다. 아니면 `/error`가 401로 막힌다. README에 적는다.
+
 ### 다국어
 
 앱의 `MessageSource`(`messages.properties`)를 먼저 찾고, 없으면 기본 문구를 쓴다. 조회는 mvc가 하고 core는 관여하지 않는다.
@@ -213,6 +225,7 @@ ErrorType 매핑: INVALID 400, UNAUTHENTICATED 401, PERMISSION_DENIED 403, NOT_F
 - [x] 인증 실패 401, 권한 부족 403 (`@PreAuthorize` 포함)
 - [x] Bearer와 Basic의 401 응답에 `WWW-Authenticate` 헤더와 본문이 모두 있음
 - [x] 고정 문구와 `ErrorCode` 메시지가 언어별로 바뀌고, 앱의 메시지가 우선함
+- [x] 필터 예외와 `sendError`도 같은 포맷으로 응답하고, HTML 요청은 Boot의 에러 페이지를 유지
 - [x] tracing이 없으면 `traceId`와 헤더를 생략
 - [x] core의 런타임 의존성이 0개
 - [x] Boot 4.0, 4.1, 4.2에서 테스트 통과 (`./gradlew build -PtestBootVersion=<버전>`)

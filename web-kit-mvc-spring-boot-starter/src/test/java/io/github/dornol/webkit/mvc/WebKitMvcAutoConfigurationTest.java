@@ -6,7 +6,10 @@ import org.junit.jupiter.api.Test;
 import org.springframework.boot.autoconfigure.AutoConfigurations;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 import org.springframework.boot.test.context.runner.WebApplicationContextRunner;
+import org.springframework.boot.webmvc.autoconfigure.DispatcherServletAutoConfiguration;
 import org.springframework.boot.webmvc.autoconfigure.WebMvcAutoConfiguration;
+import org.springframework.boot.webmvc.autoconfigure.error.ErrorMvcAutoConfiguration;
+import org.springframework.boot.webmvc.error.ErrorController;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.web.bind.annotation.ControllerAdvice;
@@ -16,6 +19,7 @@ class WebKitMvcAutoConfigurationTest {
 
     private final WebApplicationContextRunner runner = new WebApplicationContextRunner()
             .withConfiguration(AutoConfigurations.of(
+                    ErrorMvcAutoConfiguration.class, DispatcherServletAutoConfiguration.class,
                     WebMvcAutoConfiguration.class, WebKitMvcAutoConfiguration.class));
 
     @Test
@@ -44,6 +48,29 @@ class WebKitMvcAutoConfigurationTest {
         runner.withUserConfiguration(OwnHandlerConfiguration.class)
                 .run(context -> assertThat(context).hasSingleBean(ResponseEntityExceptionHandler.class)
                         .doesNotHaveBean(WebKitExceptionHandler.class));
+    }
+
+    @Test
+    void replacesErrorControllerOfBoot() {
+        runner.run(context -> assertThat(context).hasNotFailed().hasSingleBean(ErrorController.class)
+                .hasSingleBean(ProblemErrorController.class));
+        runner.withPropertyValues("web-kit.enabled=false")
+                .run(context -> assertThat(context).hasSingleBean(ErrorController.class)
+                        .doesNotHaveBean(ProblemErrorController.class));
+    }
+
+    @Test
+    void backsOffWhenApplicationHasItsOwnErrorController() {
+        runner.withBean("ownErrorController", ErrorController.class, () -> new ErrorController() { })
+                .run(context -> assertThat(context).hasSingleBean(ErrorController.class)
+                        .doesNotHaveBean(ProblemErrorController.class));
+    }
+
+    @Test
+    void startsWithoutErrorAutoConfigurationOfBoot() {
+        new WebApplicationContextRunner().withConfiguration(AutoConfigurations.of(
+                        WebMvcAutoConfiguration.class, WebKitMvcAutoConfiguration.class))
+                .run(context -> assertThat(context).hasNotFailed());
     }
 
     @Test
