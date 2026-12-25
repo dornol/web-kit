@@ -14,16 +14,16 @@ Orders and payments with the features of web-kit turned on together, for Spring 
 | Look at | For |
 | --- | --- |
 | `domain/` | Errors that only need `web-kit-core` |
-| `web/OrderController` | `@ApiErrors` and `@Idempotent` |
+| `web/OrderController` | `@ApiErrors`, `@Idempotent` and `@RateLimit` |
 | `web/OrderPageController`, `templates/error.html` | Error pages for browsers, JSON for everyone else |
 | `web/OrderExporter` | `@ConcurrencyLimit` |
 | `web/SecurityConfiguration` | 401 and 403 responses |
 | `web/DeliveryClient` | 502 when another server is down, logged calls, a failing `@Scheduled` method |
-| `web/AlertingErrorReporter` | Alerts for 5xx and failed tasks |
+| `web/AlertingErrorReporter` | Alerts for 5xx and failed tasks, with repeated ones combined |
 | `ApiDocsTest` | Finding typos in `@ApiErrors` |
 | `application*.yml`, `messages*.properties` | Settings and translations |
 
-Repeated payments are recognised in memory, which only works with one server. To use Redis or PostgreSQL instead:
+Repeated payments are recognised, and requests for coupons counted, in memory, which only works with one server. To use Redis for both, or PostgreSQL for the payments:
 
 ```bash
 docker compose -f samples/shop/compose.yaml up -d

@@ -10,6 +10,8 @@ web-kit:
   guard:
     idempotency:
       store: redis
+    rate-limit:
+      store: redis
 
 management:
   health:

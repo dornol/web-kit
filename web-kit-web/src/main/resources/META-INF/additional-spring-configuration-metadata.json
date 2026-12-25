@@ -19,6 +19,11 @@
       "defaultValue": "X-Trace-Id"
     },
     {
+      "name": "web-kit.alerts.interval",
+      "type": "java.time.Duration",
+      "description": "How long repetitions of an error are collected before they are reported together. By default, every error is reported."
+    },
+    {
       "name": "web-kit.logging.enabled",
       "type": "java.lang.Boolean",
       "description": "Whether to log one line per request.",
@@ -89,6 +94,12 @@
       "type": "java.time.Duration",
       "description": "After which time a request without a result counts as lost and may be repeated.",
       "defaultValue": "5m"
+    },
+    {
+      "name": "web-kit.guard.rate-limit.store",
+      "type": "java.lang.String",
+      "description": "Where requests are counted: \"redis\", or \"memory\" to count on each server alone.",
+      "defaultValue": "redis"
     }
   ]
 }

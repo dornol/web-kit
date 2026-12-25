@@ -3,3 +3,4 @@ io.github.dornol.webkit.web.logging.ClientLoggingAutoConfiguration
 io.github.dornol.webkit.web.task.TaskErrorAutoConfiguration
 io.github.dornol.webkit.web.openapi.OpenApiErrorsAutoConfiguration
 io.github.dornol.webkit.web.guard.IdempotencyStoreAutoConfiguration
+io.github.dornol.webkit.web.guard.RateLimitStoreAutoConfiguration

@@ -51,6 +51,10 @@ Idempotency-Key: {{$random.uuid}}
 
 {"orderId": 1}
 
+### 404 없는 쿠폰. 1분에 5번을 넘기면 429와 Retry-After
+GET http://localhost:8080/coupons/GUESS
+Authorization: Basic kim pw
+
 ### 403 관리자만 가능. Spring Security가 거절한다
 GET http://localhost:8080/orders/export
 Authorization: Basic kim pw

@@ -49,6 +49,14 @@ public class OrderService {
         return paid;
     }
 
+    /** Returns the discount in percent. */
+    public int discount(String coupon) {
+        if (!coupon.equals("WELCOME10")) {
+            throw new BusinessException(OrderError.COUPON_NOT_FOUND);
+        }
+        return 10;
+    }
+
     public synchronized List<Order> of(String customer) {
         return orders.values().stream().filter(order -> order.customer().equals(customer)).toList();
     }

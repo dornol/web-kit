@@ -116,10 +116,21 @@ class ShopApplicationTest {
         assertProblem(second, 503, "SERVICE_UNAVAILABLE");
         assertThat(first.get(5, TimeUnit.SECONDS).body()).startsWith("id,product,quantity,paid\n");
         String traceId = second.headers().firstValue("X-Trace-Id").orElseThrow();
-        assertThat(output).contains("ALERT GET /orders/export failed with SERVICE_UNAVAILABLE, traceId=" + traceId)
+        assertThat(output).contains("ALERT GET /orders/export failed with SERVICE_UNAVAILABLE, 1 times, traceId=" + traceId)
                 .containsPattern(traceId + ".*GET /orders/export 503 \\d+ms user=admin code=SERVICE_UNAVAILABLE");
         assertThat(get("admin", "/actuator/metrics/web-kit.errors?tag=code:SERVICE_UNAVAILABLE").statusCode())
                 .isEqualTo(200);
+    }
+
+    @Test
+    void couponsCannotBeGuessed() throws Exception {
+        for (int i = 0; i < 5; i++) {
+            assertProblem(get("lee", "/coupons/GUESS" + i), 404, "COUPON_NOT_FOUND");
+        }
+        HttpResponse<String> rejected = get("lee", "/coupons/WELCOME10");
+        assertProblem(rejected, 429, "TOO_MANY_REQUESTS");
+        assertThat(rejected.headers().firstValue("Retry-After")).isPresent();
+        assertThat(get("kim", "/coupons/WELCOME10").body()).contains("\"discountPercent\":10");
     }
 
     @Test

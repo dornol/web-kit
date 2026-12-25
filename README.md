@@ -266,6 +266,29 @@ web-kit only calls the bean. `SlackClient` stands for whatever your application 
 
 It runs once per request on the request thread, so do slow work asynchronously. If it throws, web-kit logs a warning and answers as usual. It is not called for 4xx responses or when the client has disconnected.
 
+### Repeated errors
+
+When a database is down, every request fails, and every one would cause an alert. Set an interval to combine them:
+
+```yaml
+web-kit:
+  alerts:
+    interval: 1m
+```
+
+The first error is reported at once. The same error is then only counted, and reported once per interval, with the number in `count()` and the values of the last one:
+
+```java
+return report -> slack.sendAsync(report.code() + " x" + report.count() + " " + report.path());
+```
+
+- Errors are the same if they have the same `code`, the same type of root cause, and were thrown at the same place in the code, whatever the path of the request. So two other servers that time out at once can look like one error.
+- Combined reports come on a thread of web-kit instead of the request thread. Those still waiting when the application stops are lost; the log has every error.
+- Every server counts for itself.
+- It also applies to a [`TaskErrorReporter`](#scheduled-and-asynchronous-methods).
+
+### Metrics
+
 With Micrometer, web-kit counts 4xx and 5xx responses in `web-kit.errors`, tagged with `code` and `status`. Set `management.metrics.enable.web-kit=false` to turn it off.
 
 401 and 403 responses are counted only when the beans for [Spring Security](#spring-security) are connected.
@@ -350,6 +373,7 @@ Set it in a configuration file, an environment variable or on the command line. 
 - 500 for every operation, and 400 with `VALIDATION_FAILED` for operations with validated parameters
 - the errors you list with `@ApiErrors`, as examples of their status
 - the `Idempotency-Key` header and the 400, 409 and 422 errors of [`@Idempotent`](#idempotent-requests)
+- the 429 error of [`@RateLimit`](#rate-limits)
 
 ```java
 @ApiErrors(type = StockError.class, codes = {"OUT_OF_STOCK", "PRODUCT_NOT_FOUND"})
@@ -480,6 +504,45 @@ This is not a complete guarantee. If the server dies after the database commit b
 
 With `web-kit.enabled=false`, `@Idempotent` has no effect.
 
+## Rate limits
+
+`@RateLimit` keeps one client from calling a method too often, for example to guess coupon codes:
+
+```java
+@RateLimit(requests = 5, per = "1m")
+@GetMapping("/coupons/{code}")
+CouponResponse coupon(@PathVariable String code) { ... }
+```
+
+Further requests get 429 `TOO_MANY_REQUESTS`, with the seconds to wait in the `Retry-After` header. Repeat the annotation for several limits, such as 5 per minute and 20 per day.
+
+- Requests count per user, or per IP address without login. IPv6 addresses count per network (`/64`).
+- They count per method, whatever the values in the path. Requests that fail count too.
+- The time starts with the first request, and the count starts again when it is over. So up to twice the number can get through around that moment.
+- If the store cannot be reached, requests are **allowed**, with a warning in the log.
+- It only works for controller methods. A login that Spring Security handles in a filter is not one.
+
+**Behind a proxy or load balancer**, all requests seem to come from its address and would share one limit. Set `server.forward-headers-strategy`, but only if the proxy overwrites the `X-Forwarded-For` header. Otherwise clients can choose their address and avoid the limit.
+
+### Other keys
+
+To count by something else, inject `RateLimiter`. It throws the exception for the same 429:
+
+```java
+void sendCode(String phoneNumber) {
+    rateLimiter.acquire("sms", phoneNumber, 3, Duration.ofMinutes(10));
+    ...
+}
+```
+
+Only a hash of the key is stored. With WebFlux, call it on a thread that may block.
+
+### Store
+
+With `spring-boot-starter-data-redis`, all servers count together in the Redis of the application. As for [`@Idempotent`](#store), set `spring.application.name` and a short timeout. Without Redis, set `web-kit.guard.rate-limit.store=memory`. Every server then counts for itself, and a restart clears it. For anything else, provide a `RateLimitStore` bean. An application that uses `@RateLimit` without a store does not start.
+
+With `web-kit.enabled=false`, `@RateLimit` has no effect and there is no `RateLimiter` bean.
+
 ## Concurrency limits
 
 Spring already limits how many calls of a method run at the same time on one server, so web-kit does not. Add `@EnableResilientMethods` to a configuration class, because Spring Boot does not turn it on:
@@ -521,7 +584,7 @@ What is different:
 - The error responses, the lines of the request log and the reports have the trace id. For the lines of your own code and of the client log, set `spring.reactor.context-propagation=auto`.
 - Bean Validation outside the parameters of controllers, such as in a `@Validated` service, uses the language of the server for its messages.
 
-For `@Idempotent`:
+For `@Idempotent` (its stores and threads are the same for `@RateLimit`):
 
 - When the client goes away, WebFlux stops processing its request. web-kit lets requests with a key finish and stores the response, so a repeated request does not do the work twice.
 - The stores block, so web-kit calls them on separate threads. The controller method runs there as well.
@@ -561,6 +624,7 @@ web-kit.error.INSUFFICIENT_BALANCE=잔액이 부족합니다
 | `web-kit.enabled` | `true` | Turns web-kit off. Its Spring Security beans disappear too, so a filter chain that injects them no longer starts. |
 | `web-kit.html-errors` | `false` | Shows the error page of the application to browsers instead of JSON |
 | `web-kit.trace-id.header-name` | `X-Trace-Id` | Name of the trace id header |
+| `web-kit.alerts.interval` | | Reports repeated errors together, once per interval. Without it, every error is reported |
 | `web-kit.logging.enabled` | `false` | Logs one line per request |
 | `web-kit.logging.exclude-paths` | `/actuator/**` | Path patterns that are not logged |
 | `web-kit.logging.slow-threshold` | `1s` | Slower requests are logged as `WARN` |
@@ -573,6 +637,7 @@ web-kit.error.INSUFFICIENT_BALANCE=잔액이 부족합니다
 | `web-kit.guard.idempotency.store` | `redis` | `redis`, `jdbc`, or `memory` for development |
 | `web-kit.guard.idempotency.ttl` | `24h` | How long responses are kept |
 | `web-kit.guard.idempotency.in-progress-ttl` | `5m` | When a request without a result counts as lost |
+| `web-kit.guard.rate-limit.store` | `redis` | `redis`, or `memory` to count on each server alone |
 
 ## Customizing
 

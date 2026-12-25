@@ -99,6 +99,16 @@ class TaskErrorReporterTest {
     }
 
     @Test
+    void repeatedErrorsAreReportedTogether() {
+        reporting().withPropertyValues("web-kit.alerts.interval=1s").run(context -> {
+            await().atMost(Duration.ofSeconds(5)).until(() -> reportsOf("fixedRate").size() == 2);
+            assertThat(reportsOf("fixedRate").get(0).count()).isEqualTo(1);
+            assertThat(reportsOf("fixedRate").get(1).count()).isGreaterThan(2);
+            assertThat(reportsOf("cron")).isNotEmpty();
+        });
+    }
+
+    @Test
     void changesNothingWithoutReporter() {
         runner.run(context -> assertThat(context).hasNotFailed().doesNotHaveBean(TaskErrorAutoConfiguration.class));
         reporting().withPropertyValues("web-kit.enabled=false").run(context ->

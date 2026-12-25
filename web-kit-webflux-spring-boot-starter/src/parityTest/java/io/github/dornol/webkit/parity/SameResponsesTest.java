@@ -6,6 +6,7 @@ import io.github.dornol.webkit.core.BusinessException;
 import io.github.dornol.webkit.core.ErrorCode;
 import io.github.dornol.webkit.core.ErrorType;
 import io.github.dornol.webkit.web.guard.Idempotent;
+import io.github.dornol.webkit.web.guard.RateLimit;
 import jakarta.validation.ConstraintViolationException;
 import jakarta.validation.Valid;
 import jakarta.validation.Validator;
@@ -25,6 +26,7 @@ import java.util.Map;
 import java.util.TreeMap;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
@@ -66,7 +68,8 @@ class SameResponsesTest {
 
     private static ConfigurableApplicationContext start(WebApplicationType type) {
         return new SpringApplicationBuilder(App.class).web(type)
-                .properties("server.port=0", "web-kit.guard.idempotency.store=memory").run();
+                .properties("server.port=0", "web-kit.guard.idempotency.store=memory",
+                        "web-kit.guard.rate-limit.store=memory").run();
     }
 
     @AfterAll
@@ -90,7 +93,7 @@ class SameResponsesTest {
         HttpResponse<String> response = CLIENT.send(request.build(), BodyHandlers.ofString());
         Map<String, List<String>> compared = new TreeMap<>();
         for (String name : List.of("content-type", "allow", "accept-patch", "location",
-                "idempotency-replayed")) {
+                "idempotency-replayed", "retry-after")) {
             compared.put(name, response.headers().allValues(name).stream()
                     .flatMap(value -> Arrays.stream(value.split(", *"))).sorted().toList());
         }
@@ -152,6 +155,14 @@ class SameResponsesTest {
                 .status()).isEqualTo(400);
     }
 
+    @Test
+    void sameRateLimit() throws Exception {
+        assertThat(expectSame("GET", "/limited", "ko", Map.of(), null).status()).isEqualTo(200);
+        Response rejected = expectSame("GET", "/limited", "ko", Map.of(), null);
+        assertThat(rejected.status()).isEqualTo(429);
+        assertThat(rejected.headers().get("retry-after")).isNotEmpty();
+    }
+
     record TestError(ErrorType type) implements ErrorCode {
         @Override
         public String code() {
@@ -193,6 +204,13 @@ class SameResponsesTest {
 
     @RestController
     static class TestController {
+
+        /** A day, so that both servers most likely give the same number of seconds. */
+        @RateLimit(requests = 1, per = "1d")
+        @GetMapping("/limited")
+        String limited() {
+            return "ok";
+        }
 
         private final Validator validator;
 

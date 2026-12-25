@@ -53,7 +53,11 @@ public final class IdempotencyException extends ErrorResponseException {
 
     /** springdoc caches the document, so its texts must not depend on who asks first. */
     public static String englishText(String code) {
-        return MESSAGES.getMessage(code, null, Locale.ENGLISH);
+        return text(code, Locale.ENGLISH);
+    }
+
+    static String text(String code, Locale locale) {
+        return MESSAGES.getMessage(code, null, locale);
     }
 
     /** Lets applications translate the text like that of their own error codes. */
@@ -65,7 +69,7 @@ public final class IdempotencyException extends ErrorResponseException {
     private static ProblemDetail body(HttpStatus status, @Nullable String code) {
         ProblemDetail body = ProblemDetail.forStatus(status);
         if (code != null) {
-            body.setDetail(MESSAGES.getMessage(code, null, LocaleContextHolder.getLocale()));
+            body.setDetail(text(code, LocaleContextHolder.getLocale()));
             body.setProperty("code", code);
         }
         return body;

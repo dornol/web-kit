@@ -37,7 +37,7 @@ final class IdempotentHandlerAdapter implements HandlerAdapter, Ordered {
 
     @Override
     public int getOrder() {
-        return Ordered.HIGHEST_PRECEDENCE;
+        return Ordered.HIGHEST_PRECEDENCE + 1;
     }
 
     @Override

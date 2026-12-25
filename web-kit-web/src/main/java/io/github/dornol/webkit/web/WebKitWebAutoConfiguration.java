@@ -1,5 +1,6 @@
 package io.github.dornol.webkit.web;
 
+import io.github.dornol.webkit.web.internal.AlertThrottle;
 import io.github.dornol.webkit.web.internal.ConstraintViolationMapper;
 import io.github.dornol.webkit.web.internal.DataAccessExceptionMapper;
 import io.github.dornol.webkit.web.internal.ErrorMetrics;
@@ -21,6 +22,7 @@ import org.springframework.boot.autoconfigure.condition.ConditionalOnWebApplicat
 import org.springframework.context.ApplicationContext;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.core.env.Environment;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.core.PropertyReferenceException;
 import org.springframework.security.access.AccessDeniedException;
@@ -48,8 +50,9 @@ public final class WebKitWebAutoConfiguration {
     }
 
     @Bean
-    ErrorReports webKitErrorReports(ObjectProvider<ErrorReporter> reporters, ObjectProvider<ErrorMetrics> metrics) {
-        return new ErrorReports(reporters, metrics.getIfAvailable());
+    ErrorReports webKitErrorReports(ObjectProvider<ErrorReporter> reporters, ObjectProvider<ErrorMetrics> metrics,
+            Environment environment) {
+        return new ErrorReports(reporters, metrics.getIfAvailable(), AlertThrottle.interval(environment));
     }
 
     @Configuration(proxyBeanMethods = false)

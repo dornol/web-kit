@@ -8,6 +8,7 @@ public enum OrderError implements ErrorCode {
     ORDER_NOT_FOUND(ErrorType.NOT_FOUND, "There is no such order"),
     NOT_YOUR_ORDER(ErrorType.PERMISSION_DENIED, "This order belongs to someone else"),
     OUT_OF_STOCK(ErrorType.CONFLICT, "Only {0} left"),
+    COUPON_NOT_FOUND(ErrorType.NOT_FOUND, "There is no such coupon"),
     ALREADY_PAID(ErrorType.CONFLICT, "The order has already been paid");
 
     private final ErrorType type;

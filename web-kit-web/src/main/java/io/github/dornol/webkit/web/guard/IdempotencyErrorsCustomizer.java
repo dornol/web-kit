@@ -28,15 +28,17 @@ final class IdempotencyErrorsCustomizer implements GlobalOperationCustomizer {
     @Override
     public Operation customize(Operation operation, HandlerMethod handlerMethod) {
         if (handlerMethod.hasMethodAnnotation(Idempotent.class)) {
-            if (operation.getResponses() == null) {
-                operation.setResponses(new ApiResponses());
-            }
-            IdempotencyException.documented().forEach((code, status) -> add(operation.getResponses(), status, code));
+            IdempotencyException.documented().forEach(
+                    (code, status) -> add(operation, status, code, IdempotencyException.englishText(code)));
         }
         return operation;
     }
 
-    private static void add(ApiResponses responses, HttpStatus status, String code) {
+    static void add(Operation operation, HttpStatus status, String code, String detail) {
+        if (operation.getResponses() == null) {
+            operation.setResponses(new ApiResponses());
+        }
+        ApiResponses responses = operation.getResponses();
         String key = Integer.toString(status.value());
         if (!responses.containsKey(key)) {
             if (responses.containsKey("4XX")) {
@@ -48,7 +50,6 @@ final class IdempotencyErrorsCustomizer implements GlobalOperationCustomizer {
         }
         MediaType content = contentOfWebKit(responses.get(key));
         if (content != null) {
-            String detail = IdempotencyException.englishText(code);
             Map<String, Object> body = new LinkedHashMap<>();
             body.put("title", status.getReasonPhrase());
             body.put("status", status.value());

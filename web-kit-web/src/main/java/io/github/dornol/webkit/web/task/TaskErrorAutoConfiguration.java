@@ -1,5 +1,6 @@
 package io.github.dornol.webkit.web.task;
 
+import io.github.dornol.webkit.web.internal.AlertThrottle;
 import org.springframework.aop.interceptor.AsyncUncaughtExceptionHandler;
 import org.springframework.aop.interceptor.SimpleAsyncUncaughtExceptionHandler;
 import org.springframework.beans.factory.ObjectProvider;
@@ -11,6 +12,7 @@ import org.springframework.boot.autoconfigure.task.TaskExecutionAutoConfiguratio
 import org.springframework.context.annotation.Bean;
 import org.springframework.core.Ordered;
 import org.springframework.core.annotation.Order;
+import org.springframework.core.env.Environment;
 import org.springframework.scheduling.TaskScheduler;
 import org.springframework.scheduling.annotation.AsyncConfigurer;
 import org.springframework.scheduling.annotation.SchedulingConfigurer;
@@ -28,8 +30,8 @@ public final class TaskErrorAutoConfiguration {
     }
 
     @Bean
-    static TaskErrors webKitTaskErrors(ObjectProvider<TaskErrorReporter> reporters) {
-        return new TaskErrors(reporters);
+    static TaskErrors webKitTaskErrors(ObjectProvider<TaskErrorReporter> reporters, Environment environment) {
+        return new TaskErrors(reporters, AlertThrottle.interval(environment));
     }
 
     /** Runs last, because the application may set its own scheduler in the same way. */

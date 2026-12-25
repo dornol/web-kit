@@ -4,6 +4,7 @@ import com.example.shop.domain.Order;
 import com.example.shop.domain.OrderError;
 import com.example.shop.domain.OrderService;
 import io.github.dornol.webkit.web.guard.Idempotent;
+import io.github.dornol.webkit.web.guard.RateLimit;
 import io.github.dornol.webkit.web.openapi.ApiErrors;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
@@ -58,6 +59,14 @@ class OrderController {
         return orders.pay(request.orderId(), user.getName());
     }
 
+    /** Without a limit, somebody could try all codes. */
+    @RateLimit(requests = 5, per = "1m")
+    @ApiErrors(type = OrderError.class, codes = "COUPON_NOT_FOUND")
+    @GetMapping("/coupons/{code}")
+    Coupon coupon(@PathVariable String code) {
+        return new Coupon(code, orders.discount(code));
+    }
+
     /** Only for admins, see {@link SecurityConfiguration}. A second export at the same time gets 503. */
     @GetMapping(path = "/orders/export", produces = "text/csv")
     String export() throws InterruptedException {
@@ -65,6 +74,9 @@ class OrderController {
     }
 
     record OrderRequest(@NotBlank String product, @Positive int quantity) {
+    }
+
+    record Coupon(String code, int discountPercent) {
     }
 
     record PaymentRequest(@Positive long orderId) {

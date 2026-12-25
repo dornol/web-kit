@@ -3,6 +3,7 @@ package com.example.shop;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.http.MediaType.APPLICATION_JSON;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -60,7 +61,10 @@ class StoreProfilesTest {
         @Test
         void keepsThePayment(@Autowired MockMvc mvc, @Autowired StringRedisTemplate redis) throws Exception {
             payTwice(mvc);
-            assertThat(redis.keys("*")).hasSize(1);
+            assertThat(redis.keys("web-kit:idempotency:*")).hasSize(1);
+
+            mvc.perform(get("/coupons/WELCOME10").with(user("kim"))).andExpect(status().isOk());
+            assertThat(redis.keys("web-kit:rate-limit:*")).hasSize(1);
         }
     }
 
