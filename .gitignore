@@ -1,0 +1,35 @@
+# Gradle
+.gradle/
+.kotlin/
+build/
+!src/**/build/
+!gradle/wrapper/gradle-wrapper.jar
+
+# IDE
+.idea/
+*.iml
+out/
+.classpath
+.project
+.settings/
+.vscode/
+
+# 로컬 도구, OS
+.claude/
+.DS_Store
+Thumbs.db
+
+# 로그, 덤프
+*.log
+*.hprof
+hs_err_pid*
+
+# 비밀값, 서명 키
+.env
+.env.*
+!.env.example
+*.gpg
+*.asc
+*.pem
+*.p12
+*.jks

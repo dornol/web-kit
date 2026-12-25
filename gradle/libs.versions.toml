@@ -1,0 +1,11 @@
+[versions]
+# 컴파일 기준 버전. 다른 Boot 버전에서의 테스트는 -PtestBootVersion 으로 한다.
+spring-boot = "4.0.11"
+junit = "6.1.3"
+
+[libraries]
+spring-boot-dependencies = { module = "org.springframework.boot:spring-boot-dependencies", version.ref = "spring-boot" }
+spring-boot-starter-webmvc = { module = "org.springframework.boot:spring-boot-starter-webmvc", version.ref = "spring-boot" }
+junit-bom = { module = "org.junit:junit-bom", version.ref = "junit" }
+junit-jupiter = { module = "org.junit.jupiter:junit-jupiter" }
+junit-platform-launcher = { module = "org.junit.platform:junit-platform-launcher" }
