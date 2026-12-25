@@ -1,0 +1,14 @@
+package io.github.dornol.webkit.mvc.task;
+
+import org.jspecify.annotations.Nullable;
+
+/**
+ * A failed task and its cause. The arguments of {@code @Async} methods are left out on purpose, because they may
+ * contain secrets.
+ *
+ * @param task the class and the method, such as {@code com.example.OrderJob.cleanUp}
+ * @param exception the exception
+ * @param traceId the trace id, or {@code null} if there is none on the thread of the task
+ */
+public record TaskErrorReport(String task, Throwable exception, @Nullable String traceId) {
+}

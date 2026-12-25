@@ -248,6 +248,23 @@ With Micrometer, web-kit counts 4xx and 5xx responses in `web-kit.errors`, tagge
 
 401 and 403 responses are counted only when the beans for [Spring Security](#spring-security) are connected.
 
+### Scheduled and asynchronous methods
+
+An `ErrorReporter` only sees requests. Register a `TaskErrorReporter` bean to be told about failed `@Scheduled` methods and failed `void` methods with `@Async`:
+
+```java
+@Bean
+TaskErrorReporter slackTaskReporter(SlackClient slack) {
+    return report -> slack.sendAsync(report.task() + " failed: " + report.exception());
+}
+```
+
+- `task()` is the class and the method, such as `com.example.OrderJob.cleanUp`. The arguments of `@Async` methods are left out.
+- The report comes for every failed run. Logging and the next runs stay as they are.
+- `traceId()` is usually `null`, because the trace of a scheduled method has already ended.
+- `@Async` methods that return a `Future` are not reported, because their caller gets the exception. The same goes for errors within a reactive `@Scheduled` method.
+- If the application has its own `AsyncConfigurer`, inject the `AsyncUncaughtExceptionHandler` of web-kit and return it there.
+
 ## Request logging
 
 Set `web-kit.logging.enabled=true` to log one line when a request is finished:
