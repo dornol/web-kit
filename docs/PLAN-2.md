@@ -12,7 +12,6 @@
 | 2    | 요청 로깅             | `mvc.logging` | `web-kit.logging.enabled=true` |
 | 3    | OpenAPI 에러 문서화   | `mvc.openapi` | springdoc                      |
 | 4    | 중복 요청 방지        | `mvc.guard`   | `@Idempotent`를 붙인 API       |
-| 5    | 동시 실행 제한        | `mvc.guard`   | 4번이 끝난 뒤 설계             |
 
 1번이 요청에 남기는 에러 `code`를 2번이 쓰므로 이 순서로 한다. 단계마다 테스트와 README를 함께 끝낸다.
 
@@ -148,7 +147,7 @@ PaymentResponse pay(@RequestBody PaymentRequest request) { ... }
 
 - 요청·응답 본문 로깅
 - 호출 횟수 제한
-- 서버 한 대 안의 동시 실행 제한. Spring 7의 `@ConcurrencyLimit`을 쓴다. 5번은 여러 서버를 합친 제한과 사용자별 제한만 다룬다
+- 동시 실행 제한. 서버 한 대 안의 제한은 Spring 7의 `@ConcurrencyLimit`을 쓰고, web-kit은 거절된 호출을 503으로 응답하기만 한다. 여러 서버를 합친 제한과 사용자별 제한은 Spring에 없으므로, 쓸 곳이 생기면 다시 검토한다
 - 배포 설정과 CI (미룸)
 
 ## 완료 조건

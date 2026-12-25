@@ -116,6 +116,7 @@ throw new BusinessException(StockError.OUT_OF_STOCK)
 | `BusinessException` | From `ErrorType` | `ErrorCode.code()` | `ErrorCode.message()` |
 | Validation failures | 400 | `VALIDATION_FAILED` | Fixed text, plus `errors` |
 | `OptimisticLockingFailureException`, `DataIntegrityViolationException` | 409 | `CONFLICT` | Fixed text |
+| `InvocationRejectedException` from `@ConcurrencyLimit` | 503 | `SERVICE_UNAVAILABLE` | Fixed text |
 | Exceptions with `@ResponseStatus` | From the annotation | [By status](#default-codes) | 4xx: the reason, 5xx: fixed text |
 | Spring MVC exceptions (404, 405, malformed JSON, ...) | Spring's default | [By status](#default-codes) | 4xx: Spring's text, 5xx: fixed text |
 | Anything else | 500 | `INTERNAL_ERROR` | Fixed text |
@@ -330,6 +331,17 @@ For development without Redis, set `web-kit.guard.idempotency.store=memory`. It 
 This is not a complete guarantee. If the server dies after the database commit but before the response is stored, a request repeated after `in-progress-ttl` is processed again. The same happens if a request takes longer than that. Protect important data with a unique constraint as well.
 
 With `web-kit.enabled=false`, `@Idempotent` has no effect.
+
+## Concurrency limits
+
+Spring already limits how many calls of a method run at the same time on one server, so web-kit does not. Add `@EnableResilientMethods` to a configuration class, because Spring Boot does not turn it on:
+
+```java
+@ConcurrencyLimit(limit = 3, policy = ConcurrencyLimit.ThrottlePolicy.REJECT)
+public byte[] exportExcel() { ... }
+```
+
+web-kit answers rejected calls with 503 `SERVICE_UNAVAILABLE`. An `ErrorReporter` is told about them too. Without `policy`, further calls wait instead.
 
 ## Messages and languages
 

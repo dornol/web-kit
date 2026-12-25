@@ -19,6 +19,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.HttpStatusCode;
 import org.springframework.http.ProblemDetail;
 import org.springframework.http.ResponseEntity;
+import org.springframework.resilience.InvocationRejectedException;
 import org.springframework.util.StringUtils;
 import org.springframework.validation.Errors;
 import org.springframework.validation.FieldError;
@@ -85,7 +86,9 @@ class WebKitExceptionHandler extends ResponseEntityExceptionHandler {
                 return respond(ex, mapping.body(), new HttpHeaders(), status, request, mapping.logStackTrace());
             }
         }
-        HttpStatus status = HttpStatus.INTERNAL_SERVER_ERROR;
+        // A call that @ConcurrencyLimit rejects means that the server is busy, not broken.
+        HttpStatus status = ex instanceof InvocationRejectedException
+                ? HttpStatus.SERVICE_UNAVAILABLE : HttpStatus.INTERNAL_SERVER_ERROR;
         return handleExceptionInternal(ex, ProblemDetail.forStatus(status), new HttpHeaders(), status, request);
     }
 
