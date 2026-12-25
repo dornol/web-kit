@@ -1,0 +1,10 @@
+{
+  "properties": [
+    {
+      "name": "web-kit.enabled",
+      "type": "java.lang.Boolean",
+      "description": "Whether to enable web-kit error handling.",
+      "defaultValue": true
+    }
+  ]
+}

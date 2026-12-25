@@ -1,0 +1,67 @@
+package io.github.dornol.webkit.mvc;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import org.junit.jupiter.api.Test;
+import org.springframework.boot.autoconfigure.AutoConfigurations;
+import org.springframework.boot.test.context.runner.ApplicationContextRunner;
+import org.springframework.boot.test.context.runner.WebApplicationContextRunner;
+import org.springframework.boot.webmvc.autoconfigure.WebMvcAutoConfiguration;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Configuration;
+import org.springframework.web.bind.annotation.ControllerAdvice;
+import org.springframework.web.servlet.mvc.method.annotation.ResponseEntityExceptionHandler;
+
+class WebKitMvcAutoConfigurationTest {
+
+    private final WebApplicationContextRunner runner = new WebApplicationContextRunner()
+            .withConfiguration(AutoConfigurations.of(
+                    WebMvcAutoConfiguration.class, WebKitMvcAutoConfiguration.class));
+
+    @Test
+    void registersHandlerWithoutOptionalBeans() {
+        runner.run(context -> assertThat(context).hasNotFailed()
+                .hasSingleBean(WebKitExceptionHandler.class)
+                .doesNotHaveBean(ExceptionMapper.class)
+                .doesNotHaveBean(SecurityFilterExceptions.class));
+    }
+
+    @Test
+    void replacesProblemDetailsHandlerOfBoot() {
+        runner.withPropertyValues("spring.mvc.problemdetails.enabled=true")
+                .run(context -> assertThat(context).hasSingleBean(ResponseEntityExceptionHandler.class)
+                        .hasSingleBean(WebKitExceptionHandler.class));
+    }
+
+    @Test
+    void canBeDisabled() {
+        runner.withPropertyValues("web-kit.enabled=false")
+                .run(context -> assertThat(context).hasNotFailed().doesNotHaveBean(WebKitExceptionHandler.class));
+    }
+
+    @Test
+    void backsOffWhenApplicationHasItsOwnHandler() {
+        runner.withUserConfiguration(OwnHandlerConfiguration.class)
+                .run(context -> assertThat(context).hasSingleBean(ResponseEntityExceptionHandler.class)
+                        .doesNotHaveBean(WebKitExceptionHandler.class));
+    }
+
+    @Test
+    void isInactiveOutsideServletApplications() {
+        new ApplicationContextRunner()
+                .withConfiguration(AutoConfigurations.of(WebKitMvcAutoConfiguration.class))
+                .run(context -> assertThat(context).hasNotFailed().doesNotHaveBean(WebKitExceptionHandler.class));
+    }
+
+    @Configuration(proxyBeanMethods = false)
+    static class OwnHandlerConfiguration {
+        @Bean
+        OwnHandler ownHandler() {
+            return new OwnHandler();
+        }
+    }
+
+    @ControllerAdvice
+    static class OwnHandler extends ResponseEntityExceptionHandler {
+    }
+}

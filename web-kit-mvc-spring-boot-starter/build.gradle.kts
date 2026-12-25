@@ -6,6 +6,7 @@ description = "Spring MVC starter that unifies error responses as ProblemDetail"
 
 // -PtestBootVersion=4.2.1 로 테스트에 쓰는 Boot 버전만 바꾼다. 컴파일은 항상 카탈로그 버전으로 한다.
 val testBootVersion = providers.gradleProperty("testBootVersion").orElse(libs.versions.spring.boot)
+val testBootBom = "org.springframework.boot:spring-boot-dependencies:${testBootVersion.get()}"
 
 dependencies {
     api(project(":web-kit-core"))
@@ -19,11 +20,38 @@ dependencies {
     compileOnly("org.springframework.security:spring-security-web")
     compileOnly("org.springframework.security:spring-security-oauth2-resource-server")
 
-    testImplementation(platform("org.springframework.boot:spring-boot-dependencies:${testBootVersion.get()}"))
+    // 여기에는 선택 의존성을 넣지 않는다. 없는 classpath에서도 동작하는지 확인하는 테스트다.
+    testImplementation(platform(testBootBom))
     testImplementation("org.springframework.boot:spring-boot-starter-webmvc-test")
     testRuntimeOnly("org.junit.platform:junit-platform-launcher")
 }
 
+testing {
+    suites {
+        // 선택 의존성이 모두 있는 classpath에서 돌리는 테스트
+        register<JvmTestSuite>("optionalTest") {
+            dependencies {
+                implementation(project())
+                implementation(platform(testBootBom))
+                implementation("org.springframework.boot:spring-boot-starter-webmvc-test")
+                implementation("org.springframework.boot:spring-boot-starter-validation")
+                implementation("org.springframework.boot:spring-boot-starter-security")
+                implementation("org.springframework.security:spring-security-test")
+                implementation("org.springframework:spring-tx")
+                runtimeOnly("org.junit.platform:junit-platform-launcher")
+            }
+        }
+    }
+}
+
+tasks.withType<JavaCompile>().configureEach {
+    options.compilerArgs.add("-parameters")
+}
+
 tasks.withType<Test>().configureEach {
     systemProperty("webkit.test.boot-version", testBootVersion.get())
+}
+
+tasks.check {
+    dependsOn(testing.suites.named("optionalTest"))
 }

@@ -38,8 +38,9 @@ public interface ErrorCode {
     String code();
 
     /**
-     * Returns the message for this error. It is exposed to clients as is, whatever the {@link #type()},
-     * so it must not contain internal details.
+     * Returns the default message for this error. It is exposed to clients, whatever the {@link #type()},
+     * so it must not contain internal details. A web module may replace it with a translation found by
+     * {@link #code()}.
      *
      * @return the message, never {@code null}
      */

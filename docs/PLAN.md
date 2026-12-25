@@ -10,7 +10,7 @@
 | ------------------------- | ------------------------------------------- |
 | 예외 타입, 전역 예외 처리 | SSR(view), WebFlux 모듈                     |
 | 검증 에러 포맷            | `/error` 대체 (필터에서 난 일반 예외)       |
-| 401/403 포맷              | 다국어, 메시지 파라미터, 부가 데이터        |
+| 401/403 포맷, 다국어      | 메시지 파라미터, 부가 데이터                |
 | traceId 본문·헤더 노출    | 요청/응답 로깅, 동시 실행 제한(`guard-kit`) |
 
 ### 전제
@@ -54,7 +54,7 @@ public enum ErrorType {
 public interface ErrorCode {
     ErrorType type();
     String code();     // 예: "ORDER_NOT_FOUND"
-    String message();  // 클라이언트에 그대로 노출된다
+    String message();  // 클라이언트에 노출된다. 번역이 없을 때의 기본값
 }
 
 public class BusinessException extends RuntimeException {
@@ -127,22 +127,43 @@ ErrorType 매핑: INVALID 400, UNAUTHENTICATED 401, PERMISSION_DENIED 403, NOT_F
 
 ### errors 규격
 
-`errors`는 `VALIDATION_FAILED`에만 넣는다. 입력값(rejected value)은 노출하지 않는다.
+`errors`는 `VALIDATION_FAILED`에만 넣는다. 입력값(rejected value)은 노출하지 않고 로그에도 남기지 않는다. 타입 변환 실패는 Spring 기본 메시지에 클래스명과 입력값이 있으므로 고정 문구로 바꾼다.
 
 | 경우                           | `field`                                           |
 | ------------------------------ | ------------------------------------------------- |
 | 본문 필드                      | 필드 경로. 중첩과 목록은 `items[0].quantity` 형태 |
 | 객체 단위 에러                 | 생략하고 `message`만 넣는다                       |
 | 메서드 파라미터                | 파라미터 이름                                     |
+| 목록 본문의 항목               | `[1].quantity` 형태                               |
 | `ConstraintViolationException` | property path에서 메서드 이름을 뺀 나머지         |
 
 ### 처리 규칙
 
-- 핸들러는 `ResponseEntityExceptionHandler`를 상속한다. `code`와 `traceId`는 `createResponseEntity`에서 채운다. 이 메서드는 예외 객체를 받지 않으므로 `code`가 이미 있으면 유지하고, 없을 때만 기본 코드 표로 채운다.
-- `BusinessException`은 status와 상관없이 `ErrorCode.message()`를 `detail`에 넣는다. 그 밖의 5xx와 DB 예외의 `detail`은 고정 문구다. 예외 메시지, SQL, 클래스명을 노출하지 않는다.
+- 핸들러는 `ResponseEntityExceptionHandler`를 상속한다. `code`와 `traceId`는 `createResponseEntity`에서 채운다. 이 메서드는 예외 객체를 받지 않으므로 `code`가 이미 있으면 유지하고, 없을 때만 기본 코드 표로 채운다. `instance`도 여기서 요청 경로로 채운다. Spring 7.1(Boot 4.2)부터는 Spring이 채워 주지 않는다.
+- `BusinessException`은 status와 상관없이 `ErrorCode.message()`(번역이 있으면 번역)를 `detail`에 넣는다. 그 밖의 5xx와 DB 예외의 `detail`은 고정 문구다. 예외 메시지, SQL, 클래스명을 노출하지 않는다.
 - `@ResponseStatus`가 붙은 예외는 다시 던지지 않는다. 다시 던지면 `sendError`를 거쳐 `/error`로 가서 포맷이 깨진다. catch-all에서 애노테이션을 읽어 `ProblemDetail`로 만들고, `reason`이 없으면 `detail`을 생략한다.
-- `AccessDeniedException`, `AuthenticationException`은 다시 던져 security 필터가 처리하게 한다. 별도 advice는 만들지 않는다. 앱 advice보다 앞서게 되기 때문이다. 대신 catch-all이 다시 던질 예외 타입 목록을 주입받고, security가 있을 때만 두 타입을 목록에 등록한다. 이 목록을 `@ResponseStatus`보다 먼저 확인한다.
-- 클라이언트 연결 끊김(`AsyncRequestNotUsableException`)은 error로 남기지 않는다.
+- `AccessDeniedException`, `AuthenticationException`은 다시 던져 security 필터가 처리하게 한다. 별도 advice는 만들지 않는다. 앱 advice보다 앞서게 되기 때문이다. 대신 catch-all이 다시 던질 예외 타입 목록(`SecurityFilterExceptions`)을 주입받고, security가 있을 때만 두 타입을 목록에 등록한다. 이 목록을 `@ResponseStatus`보다 먼저 확인한다.
+- `@ResponseStatus`, 다시 던질 타입, DB 예외는 최상위 예외만 본다. 다른 예외로 감싸져 있으면 500이다.
+- 선택 의존성의 예외(`ConstraintViolationException`, DB 예외)는 핸들러 메서드에 선언하지 않는다. 해당 라이브러리가 없으면 클래스 로딩이 깨진다. catch-all이 조건부로 등록된 매퍼에 위임한다.
+- 클라이언트 연결 끊김은 error로 남기지 않는다. `AsyncRequestNotUsableException`은 무시하고, 그 밖의 연결 끊김(`Broken pipe` 등)은 스택트레이스 없이 warn으로 남긴다.
+
+### 다국어
+
+앱의 `MessageSource`(`messages.properties`)를 먼저 찾고, 없으면 기본 문구를 쓴다. 조회는 mvc가 하고 core는 관여하지 않는다.
+
+| 대상                              | 키                                 | 없을 때               |
+| --------------------------------- | ---------------------------------- | --------------------- |
+| `BusinessException`               | `web-kit.error.<ErrorCode.code()>` | `ErrorCode.message()` |
+| 검증 실패 `detail`                | `web-kit.detail.validation-failed` | 내장 문구             |
+| DB 충돌 `detail`                  | `web-kit.detail.conflict`          | 내장 문구             |
+| 5xx `detail`                      | `web-kit.detail.server-error`      | 내장 문구             |
+| 타입 변환 실패 `errors[].message` | `web-kit.message.type-mismatch`    | 내장 문구             |
+| `@ResponseStatus`의 `reason`      | `reason` 값 자체                   | `reason` 값           |
+
+- 내장 문구는 영어와 한국어다. 그 밖의 언어는 영어로 응답한다. 앱 파일과 겹치지 않게 `web-kit-messages`라는 별도 이름으로 둔다.
+- 언어는 앱의 `LocaleResolver`를 따른다. 기본값은 `Accept-Language`이고, 헤더가 없으면 서버의 기본 언어다.
+- 검증 메시지와 그 밖의 Spring MVC 예외는 Spring의 메시지 조회(`problemDetail.*` 등)를 그대로 따른다.
+- Boot는 기본 파일(`messages.properties`)이 있어야 `MessageSource`를 만든다. `messages_en.properties`만 있으면 동작하지 않는다는 점을 README에 적는다.
 
 ### 자동설정
 
@@ -186,9 +207,10 @@ ErrorType 매핑: INVALID 400, UNAUTHENTICATED 401, PERMISSION_DENIED 403, NOT_F
 - [ ] 앱의 자체 advice와 핸들러가 우선함 (`@Order` 없는 advice의 `AccessDeniedException` 처리 포함)
 - [ ] 인증 실패 401, 권한 부족 403 (`@PreAuthorize` 포함)
 - [ ] Bearer와 Basic의 401 응답에 `WWW-Authenticate` 헤더와 본문이 모두 있음
+- [ ] 고정 문구와 `ErrorCode` 메시지가 언어별로 바뀌고, 앱의 메시지가 우선함
 - [ ] tracing이 없으면 `traceId`와 헤더를 생략
 - [ ] core의 런타임 의존성이 0개
-- [ ] Boot 4.0, 4.1, 4.2에서 테스트 통과
+- [ ] Boot 4.0, 4.1, 4.2에서 테스트 통과 (`./gradlew build -PtestBootVersion=<버전>`)
 
 ### 구현하면서 확인할 것
 
