@@ -7,6 +7,7 @@ import io.github.dornol.webkit.core.BusinessException;
 import io.github.dornol.webkit.core.ErrorCode;
 import io.github.dornol.webkit.core.ErrorType;
 import io.github.dornol.webkit.web.guard.Idempotent;
+import java.io.IOException;
 import java.net.Socket;
 import java.net.URI;
 import java.net.http.HttpClient;
@@ -14,6 +15,8 @@ import java.net.http.HttpRequest;
 import java.net.http.HttpRequest.BodyPublishers;
 import java.net.http.HttpResponse;
 import java.net.http.HttpResponse.BodyHandlers;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.Base64;
@@ -66,6 +69,7 @@ class IdempotencyTest {
 
     static final AtomicInteger CALLS = new AtomicInteger();
     static final AtomicInteger FINISHED = new AtomicInteger();
+    static final AtomicInteger CANCELLED = new AtomicInteger();
 
     @LocalServerPort
     int port;
@@ -82,6 +86,7 @@ class IdempotencyTest {
     void reset() {
         CALLS.set(0);
         FINISHED.set(0);
+        CANCELLED.set(0);
     }
 
     private static String newKey() {
@@ -261,6 +266,27 @@ class IdempotencyTest {
         assertThat(CALLS).hasValue(1);
     }
 
+    @ParameterizedTest
+    @ValueSource(ints = {1, 1_000_000})
+    void uploadsCanBeSaved(int size) throws Exception {
+        String body = "--b\r\nContent-Disposition: form-data; name=\"file\"; filename=\"a.txt\"\r\n"
+                + "Content-Type: text/plain\r\n\r\n" + "x".repeat(size) + "\r\n--b--\r\n";
+        assertThat(client.send(request("/save", "kim", newKey(), "multipart/form-data; boundary=b", body).build(),
+                BodyHandlers.ofString()).body()).isEqualTo("text/plain " + size);
+    }
+
+    /** Only work that is protected by its key goes on without the client. */
+    @Test
+    void otherWorkStopsWhenTheClientGoesAway() throws Exception {
+        try (Socket socket = new Socket("localhost", port)) {
+            socket.getOutputStream().write(("POST /plain-slow HTTP/1.1\r\nHost: localhost\r\nAuthorization: "
+                    + credentials("kim") + "\r\nIdempotency-Key: k\r\nContent-Length: 0\r\n\r\n").getBytes());
+            socket.getOutputStream().flush();
+            await().atMost(Duration.ofSeconds(5)).until(() -> CALLS.get() == 1);
+        }
+        await().atMost(Duration.ofSeconds(5)).until(() -> CANCELLED.get() == 1);
+    }
+
     @Test
     void largeBodiesAreRejectedAsWithoutIdempotency() throws Exception {
         String body = "{\"item\":\"" + "x".repeat(300_000) + "\"}";
@@ -400,6 +426,23 @@ class IdempotencyTest {
                 DataBufferUtils.release(buffer);
                 return note + " " + file.filename() + " " + size;
             });
+        }
+
+        @Idempotent
+        @PostMapping("/save")
+        Mono<String> save(@RequestPart FilePart file) throws IOException {
+            Path target = Files.createTempFile("upload", null);
+            return file.transferTo(target).then(Mono.fromCallable(() -> {
+                long size = Files.size(target);
+                Files.delete(target);
+                return file.headers().getContentType() + " " + size;
+            }));
+        }
+
+        @PostMapping("/plain-slow")
+        Mono<String> plainSlow() {
+            CALLS.incrementAndGet();
+            return Mono.<String>never().doOnCancel(CANCELLED::incrementAndGet);
         }
 
         @PostMapping("/plain")

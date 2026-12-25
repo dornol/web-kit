@@ -18,9 +18,11 @@ import org.springframework.boot.test.context.FilteredClassLoader;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 import org.springframework.boot.test.system.CapturedOutput;
 import org.springframework.boot.test.system.OutputCaptureExtension;
+import org.springframework.boot.webclient.autoconfigure.WebClientAutoConfiguration;
 import org.springframework.web.client.HttpClientErrorException;
 import org.springframework.web.client.ResourceAccessException;
 import org.springframework.web.client.RestClient;
+import org.springframework.web.reactive.function.client.WebClient;
 
 @ExtendWith(OutputCaptureExtension.class)
 class ClientLoggingTest {
@@ -30,7 +32,7 @@ class ClientLoggingTest {
 
     private final ApplicationContextRunner runner = new ApplicationContextRunner().withConfiguration(
             AutoConfigurations.of(ClientLoggingAutoConfiguration.class, RestClientAutoConfiguration.class,
-                    RestTemplateAutoConfiguration.class));
+                    RestTemplateAutoConfiguration.class, WebClientAutoConfiguration.class));
 
     @BeforeAll
     static void start() throws Exception {
@@ -93,6 +95,18 @@ class ClientLoggingTest {
                         .toBodilessEntity());
 
         assertThat(output).doesNotContain("Call GET");
+    }
+
+    @Test
+    void webClientFollowsTheSameRules(CapturedOutput output) {
+        enabled().run(context -> context.getBean(WebClient.Builder.class).build().get().uri(url + "/v1/pay?key=secret")
+                .retrieve().toBodilessEntity().block());
+        assertThat(output).containsPattern("INFO .*Call GET " + url + "/v1/pay 200 \\d+ms").doesNotContain("secret");
+
+        enabled().withPropertyValues("web-kit.client-logging.exclude-hosts=localhost").run(context ->
+                context.getBean(WebClient.Builder.class).build().get().uri(url + "/hidden").retrieve()
+                        .toBodilessEntity().block());
+        assertThat(output).doesNotContain("/hidden");
     }
 
     @Test

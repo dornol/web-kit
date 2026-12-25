@@ -17,7 +17,9 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.mock.http.server.reactive.MockServerHttpRequest;
 import org.springframework.mock.web.server.MockServerWebExchange;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.security.config.annotation.method.configuration.EnableReactiveMethodSecurity;
 import org.springframework.security.config.web.server.ServerHttpSecurity;
 import org.springframework.security.core.userdetails.MapReactiveUserDetailsService;
@@ -29,6 +31,7 @@ import org.springframework.security.oauth2.server.resource.BearerTokenError;
 import org.springframework.security.web.server.SecurityWebFilterChain;
 import org.springframework.security.web.server.ServerAuthenticationEntryPoint;
 import org.springframework.security.web.server.authentication.HttpBasicServerAuthenticationEntryPoint;
+import org.springframework.security.web.server.authorization.HttpStatusServerAccessDeniedHandler;
 import org.springframework.security.web.server.authorization.ServerAccessDeniedHandler;
 import org.springframework.test.web.reactive.server.WebTestClient;
 import org.springframework.test.web.reactive.server.WebTestClient.ResponseSpec;
@@ -55,6 +58,47 @@ class SecurityResponseTest {
 
         @Autowired
         ServerAuthenticationEntryPoint entryPoint;
+
+        @Autowired
+        ProblemResponseWriter writer;
+
+        @Test
+        void worksWithoutDelegate() {
+            var unauthorized = MockServerWebExchange.from(MockServerHttpRequest.get("/me"));
+            new ProblemAuthenticationEntryPoint(writer)
+                    .commence(unauthorized, new BadCredentialsException("secret detail")).block();
+            assertThat(unauthorized.getResponse().getStatusCode()).isEqualTo(HttpStatus.UNAUTHORIZED);
+            assertThat(unauthorized.getResponse().getHeaders().getFirst("WWW-Authenticate")).isNull();
+            assertThat(unauthorized.getResponse().getBodyAsString().block())
+                    .contains("UNAUTHORIZED").doesNotContain("secret detail");
+
+            var forbidden = MockServerWebExchange.from(MockServerHttpRequest.get("/me"));
+            new ProblemAccessDeniedHandler(writer)
+                    .handle(forbidden, new AccessDeniedException("secret detail")).block();
+            assertThat(forbidden.getResponse().getStatusCode()).isEqualTo(HttpStatus.FORBIDDEN);
+            assertThat(forbidden.getResponse().getBodyAsString().block())
+                    .contains("FORBIDDEN").doesNotContain("secret detail");
+        }
+
+        /** Some delegates write a body of their own, which would be a second one. */
+        @Test
+        void ignoresTheBodyOfTheDelegate() {
+            var exchange = MockServerWebExchange.from(MockServerHttpRequest.get("/me"));
+            new ProblemAccessDeniedHandler(writer, new HttpStatusServerAccessDeniedHandler(HttpStatus.FORBIDDEN))
+                    .handle(exchange, new AccessDeniedException("secret detail")).block();
+            assertThat(exchange.getResponse().getBodyAsString().block())
+                    .startsWith("{").contains("FORBIDDEN").doesNotContain("secret detail");
+            assertThat(exchange.getResponse().getHeaders().getContentType())
+                    .isEqualTo(MediaType.APPLICATION_PROBLEM_JSON);
+        }
+
+        @Test
+        void leavesCommittedResponsesAlone() {
+            var exchange = MockServerWebExchange.from(MockServerHttpRequest.get("/me"));
+            exchange.getResponse().setComplete().block();
+            entryPoint.commence(exchange, new BadCredentialsException("x")).block();
+            assertThat(exchange.getResponse().getStatusCode()).isNull();
+        }
 
         @Test
         void unauthorized() {

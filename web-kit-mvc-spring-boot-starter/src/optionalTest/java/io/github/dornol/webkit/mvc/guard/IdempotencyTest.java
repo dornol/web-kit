@@ -7,6 +7,7 @@ import io.github.dornol.webkit.core.ErrorCode;
 import io.github.dornol.webkit.core.ErrorType;
 import io.github.dornol.webkit.web.guard.Idempotent;
 import jakarta.servlet.DispatcherType;
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import java.net.URI;
 import java.net.http.HttpClient;
@@ -24,6 +25,7 @@ import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.stream.Collectors;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -36,6 +38,7 @@ import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.config.Customizer;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.core.userdetails.User;
@@ -218,6 +221,20 @@ class IdempotencyTest {
         assertThat(CALLS).hasValue(2);
     }
 
+    /** Spring Security answers it outside the filter, and the key must not stay blocked. */
+    @Test
+    void deniedRequestsCanBeRepeated() throws Exception {
+        String key = newKey();
+        assertThat(send("/denied", key, "{}").statusCode()).isEqualTo(403);
+        assertThat(send("/denied", key, "{}").statusCode()).isEqualTo(403);
+        assertThat(CALLS).hasValue(2);
+    }
+
+    @Test
+    void controllerCanUseTheReader() throws Exception {
+        assertThat(send("/reader", newKey(), "{\"item\":\"책\"}").body()).isEqualTo("{\"item\":\"책\"}");
+    }
+
     @Test
     void comparesFormsByTheirFields() throws Exception {
         String key = newKey();
@@ -338,6 +355,19 @@ class IdempotencyTest {
         void sendError(@RequestParam int status, HttpServletResponse response) throws Exception {
             CALLS.incrementAndGet();
             response.sendError(status);
+        }
+
+        @Idempotent
+        @PostMapping("/denied")
+        void denied() {
+            CALLS.incrementAndGet();
+            throw new AccessDeniedException("no");
+        }
+
+        @Idempotent
+        @PostMapping(path = "/reader", produces = "text/plain;charset=UTF-8")
+        String reader(HttpServletRequest request) throws Exception {
+            return request.getReader().lines().collect(Collectors.joining());
         }
 
         @Idempotent

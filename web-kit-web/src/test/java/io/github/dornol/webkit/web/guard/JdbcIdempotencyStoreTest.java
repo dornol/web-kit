@@ -4,6 +4,9 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.zaxxer.hikari.HikariDataSource;
+import java.lang.reflect.Proxy;
+import java.sql.Connection;
+import java.sql.SQLException;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
@@ -11,7 +14,10 @@ import java.util.concurrent.Callable;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicLong;
+import java.util.stream.IntStream;
+import javax.sql.DataSource;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
@@ -19,6 +25,7 @@ import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.TestInstance;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.datasource.DelegatingDataSource;
 import org.springframework.jdbc.support.JdbcTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
 import org.testcontainers.containers.JdbcDatabaseContainer;
@@ -63,6 +70,8 @@ class JdbcIdempotencyStoreTest {
         private final String textType;
         private final AtomicLong clock = new AtomicLong(1_000_000);
 
+        private final AtomicInteger failures = new AtomicInteger();
+
         private HikariDataSource dataSource;
         private JdbcTemplate jdbc;
         private JdbcIdempotencyStore store;
@@ -97,6 +106,7 @@ class JdbcIdempotencyStoreTest {
             jdbc.update("DELETE FROM web_kit_idempotency");
             store = new JdbcIdempotencyStore(dataSource, clock::get);
             store.checkTable();
+            failures.set(0);
         }
 
         private int rows() {
@@ -176,6 +186,43 @@ class JdbcIdempotencyStoreTest {
 
             assertThat(jdbc.queryForList("SELECT id FROM web_kit_idempotency ORDER BY id", String.class))
                     .containsExactly("live", "new");
+        }
+
+        /** The next request goes on where the first one stopped, without waiting for a minute. */
+        @Test
+        void deletesManyExpiredRowsInSteps() {
+            jdbc.batchUpdate("INSERT INTO web_kit_idempotency (id, content, expires_at) VALUES (?, 'a', 0)",
+                    IntStream.range(0, 700).mapToObj(i -> new Object[] {"old" + i}).toList());
+            clock.addAndGet(Duration.ofMinutes(2).toMillis());
+
+            store.putIfAbsent("new1", "a", TTL);
+            assertThat(rows()).isEqualTo(201);
+            store.putIfAbsent("new2", "a", TTL);
+            assertThat(rows()).isEqualTo(2);
+        }
+
+        @Test
+        void failedCleanupDoesNotAffectTheRequest() {
+            DataSource withoutCleanup = new DelegatingDataSource(dataSource) {
+                @Override
+                public Connection getConnection() throws SQLException {
+                    Connection connection = super.getConnection();
+                    return (Connection) Proxy.newProxyInstance(getClass().getClassLoader(),
+                            new Class<?>[] {Connection.class}, (proxy, method, args) -> {
+                                if (args != null && args[0] instanceof String sql && sql.contains("ORDER BY")) {
+                                    failures.incrementAndGet();
+                                    throw new SQLException("cleanup");
+                                }
+                                return method.invoke(connection, args);
+                            });
+                }
+            };
+            JdbcIdempotencyStore failing = new JdbcIdempotencyStore(withoutCleanup, clock::get);
+            clock.addAndGet(Duration.ofMinutes(2).toMillis());
+
+            assertThat(failing.putIfAbsent("k", "a", TTL)).isNull();
+            assertThat(failing.putIfAbsent("k", "b", TTL)).isEqualTo("a");
+            assertThat(failures).hasValue(1);
         }
 
         @Test

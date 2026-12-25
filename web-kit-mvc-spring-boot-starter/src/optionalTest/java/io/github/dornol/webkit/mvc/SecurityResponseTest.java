@@ -24,7 +24,9 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.mock.web.MockHttpServletResponse;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.oauth2.core.OAuth2AuthenticationException;
@@ -64,6 +66,36 @@ class SecurityResponseTest {
 
         @Autowired
         AuthenticationEntryPoint entryPoint;
+
+        @Autowired
+        ProblemResponseWriter writer;
+
+        @Test
+        void worksWithoutDelegate() throws Exception {
+            var unauthorized = new MockHttpServletResponse();
+            new ProblemAuthenticationEntryPoint(writer).commence(new MockHttpServletRequest("GET", "/me"),
+                    unauthorized, new BadCredentialsException("secret detail"));
+            assertThat(unauthorized.getStatus()).isEqualTo(401);
+            assertThat(unauthorized.getHeader("WWW-Authenticate")).isNull();
+            assertThat(unauthorized.getContentAsString()).contains("UNAUTHORIZED").doesNotContain("secret detail");
+
+            var forbidden = new MockHttpServletResponse();
+            new ProblemAccessDeniedHandler(writer).handle(new MockHttpServletRequest("GET", "/me"), forbidden,
+                    new AccessDeniedException("secret detail"));
+            assertThat(forbidden.getStatus()).isEqualTo(403);
+            assertThat(forbidden.getContentAsString()).contains("FORBIDDEN").doesNotContain("secret detail");
+        }
+
+        @Test
+        void leavesCommittedResponsesAlone() throws Exception {
+            var response = new MockHttpServletResponse();
+            response.setCommitted(true);
+            entryPoint.commence(new MockHttpServletRequest(), response, new BadCredentialsException("x"));
+            new ProblemAccessDeniedHandler(writer).handle(
+                    new MockHttpServletRequest(), response, new AccessDeniedException("x"));
+            assertThat(response.getStatus()).isEqualTo(200);
+            assertThat(response.getContentAsString()).isEmpty();
+        }
 
         @Test
         void missingTokenIsUnauthorized() throws Exception {
