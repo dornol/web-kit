@@ -1,0 +1,60 @@
+### 주문
+POST http://localhost:8081/orders
+Authorization: Basic kim pw
+Content-Type: application/json
+
+{"product": "book", "quantity": 2}
+
+### 400 입력 검증
+POST http://localhost:8081/orders
+Authorization: Basic kim pw
+Content-Type: application/json
+
+{"product": "", "quantity": 0}
+
+### 409 재고 부족. 부가 데이터 available이 함께 나온다
+POST http://localhost:8081/orders
+Authorization: Basic kim pw
+Content-Type: application/json
+Accept-Language: ko
+
+{"product": "book", "quantity": 99}
+
+### 404 없는 주문
+GET http://localhost:8081/orders/999
+Authorization: Basic kim pw
+
+### 403 다른 사람의 주문. 도메인이 거절한다
+GET http://localhost:8081/orders/1
+Authorization: Basic lee pw
+
+### 502 택배사 서버가 죽어 있다. 로그에 외부 호출 한 줄이 남는다
+GET http://localhost:8081/orders/1/delivery
+Authorization: Basic kim pw
+
+### 401 로그인하지 않음
+GET http://localhost:8081/orders/1
+
+### 결제. 다시 보내도 같은 응답이고 Idempotency-Replayed 헤더가 붙는다
+POST http://localhost:8081/payments
+Authorization: Basic kim pw
+Content-Type: application/json
+Idempotency-Key: payment-of-order-1
+
+{"orderId": 1}
+
+### 409 새 키로 다시 결제
+POST http://localhost:8081/payments
+Authorization: Basic kim pw
+Content-Type: application/json
+Idempotency-Key: {{$random.uuid}}
+
+{"orderId": 1}
+
+### 403 관리자만 가능. Spring Security가 거절한다
+GET http://localhost:8081/actuator/metrics
+Authorization: Basic kim pw
+
+### 에러 횟수. 에러가 한 번은 나야 생긴다
+GET http://localhost:8081/actuator/metrics/web-kit.errors
+Authorization: Basic admin pw

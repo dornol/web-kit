@@ -1,0 +1,13 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Order</title>
+</head>
+<body>
+<h1 th:text="|Order ${order.id()}|">Order 1</h1>
+<p th:text="|${order.product()} x ${order.quantity()}|">book x 2</p>
+<p th:text="${order.paid()} ? 'Paid' : 'Not paid'">Not paid</p>
+<p><a href="/">All orders</a></p>
+</body>
+</html>

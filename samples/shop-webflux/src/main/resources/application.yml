@@ -1,0 +1,44 @@
+server:
+  address: 127.0.0.1
+  # The sample for Spring MVC uses 8080.
+  port: 8081
+
+spring:
+  application:
+    name: shop-webflux
+  http:
+    clients:
+      connect-timeout: 1s
+      read-timeout: 2s
+  messages:
+    # Otherwise an English request gets Korean texts on a Korean server.
+    fallback-to-system-locale: false
+  reactor:
+    # Without it, the log lines of the application and of the WebClient have no trace id.
+    context-propagation: auto
+
+web-kit:
+  logging:
+    enabled: true
+    include-user: true
+  client-logging:
+    enabled: true
+  guard:
+    idempotency:
+      # Works with a single server only. For redis and jdbc, see the sample for Spring MVC.
+      store: memory
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health, metrics
+  # The tracing starter would send metrics to a collector on this machine.
+  otlp:
+    metrics:
+      export:
+        enabled: false
+
+shop:
+  # Nothing listens here, to show what happens when another server is down.
+  delivery-url: http://localhost:9

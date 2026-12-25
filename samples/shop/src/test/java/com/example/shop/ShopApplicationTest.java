@@ -142,6 +142,33 @@ class ShopApplicationTest {
     }
 
     @Test
+    void browsersSeePagesAndOtherClientsJson() throws Exception {
+        int id = JsonPath.read(order("pen", 3).body(), "$.id");
+        assertThat(page("kim", "/").body()).contains("pen x 3", "/pages/orders/" + id);
+        assertThat(page("kim", "/pages/orders/" + id).body()).contains("Order " + id, "Not paid");
+
+        assertErrorPage(page("kim", "/pages/orders/999999"), 404, "ORDER_NOT_FOUND");
+        assertErrorPage(page("lee", "/pages/orders/" + id), 403, "NOT_YOUR_ORDER");
+        assertErrorPage(page("kim", "/orders/export"), 403, "FORBIDDEN");
+        HttpResponse<String> login = page(null, "/");
+        assertErrorPage(login, 401, "UNAUTHORIZED");
+        assertThat(login.headers().firstValue("WWW-Authenticate").orElseThrow()).startsWith("Basic realm=\"shop\"");
+
+        assertProblem(get("kim", "/pages/orders/999999"), 404, "ORDER_NOT_FOUND");
+    }
+
+    private HttpResponse<String> page(String user, String path) throws Exception {
+        return send(request(user, path).header("Accept", "text/html,application/xhtml+xml,*/*;q=0.8"));
+    }
+
+    private static void assertErrorPage(HttpResponse<String> response, int status, String code) {
+        assertThat(response.statusCode()).as(response.body()).isEqualTo(status);
+        assertThat(response.headers().firstValue("Content-Type").orElseThrow()).startsWith("text/html");
+        assertThat(response.body()).contains("<h1>" + status + "</h1>", code,
+                response.headers().firstValue("X-Trace-Id").orElseThrow());
+    }
+
+    @Test
     void documentIsClosedWithoutTheLocalProfile() throws Exception {
         assertProblem(get(null, "/v3/api-docs"), 404, "NOT_FOUND");
         assertProblem(get(null, "/swagger-ui/index.html"), 404, "NOT_FOUND");

@@ -55,6 +55,11 @@ Idempotency-Key: {{$random.uuid}}
 GET http://localhost:8080/orders/export
 Authorization: Basic kim pw
 
+### 브라우저처럼 요청하면 HTML 에러 페이지. Accept를 지우면 JSON
+GET http://localhost:8080/pages/orders/999
+Authorization: Basic kim pw
+Accept: text/html
+
 ### 3초 걸린다. 그 사이에 한 번 더 보내면 503
 GET http://localhost:8080/orders/export
 Authorization: Basic admin pw

@@ -1,0 +1,17 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Orders</title>
+</head>
+<body>
+<h1>Orders</h1>
+<p th:if="${orders.isEmpty()}">No orders yet. Place one with requests.http.</p>
+<ul>
+    <li th:each="order : ${orders}">
+        <a th:href="@{/pages/orders/{id}(id=${order.id()})}" th:text="|${order.product()} x ${order.quantity()}|">book x 2</a>
+    </li>
+</ul>
+<p><a href="/pages/orders/999">An order that does not exist</a></p>
+</body>
+</html>

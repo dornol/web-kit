@@ -1,12 +1,13 @@
 # Sample: shop
 
-Orders and payments with every feature of web-kit turned on. It keeps its data in memory.
+Orders and payments with the features of web-kit turned on together, for Spring MVC. It keeps its orders in memory. The same for WebFlux, but smaller: [`shop-webflux`](../shop-webflux).
 
 ```bash
 ./gradlew :samples:shop:bootRun
 ```
 
 - Requests to try: [`requests.http`](requests.http), for the HTTP client of IntelliJ IDEA
+- Pages for browsers: <http://localhost:8080/>. The link to a missing order shows the error page
 - Swagger UI: <http://localhost:8080/swagger-ui.html>, only with the profile `local`, which `bootRun` uses by default
 - Users: `kim`, `lee` and `admin`, all with the password `pw`
 
@@ -14,6 +15,7 @@ Orders and payments with every feature of web-kit turned on. It keeps its data i
 | --- | --- |
 | `domain/` | Errors that only need `web-kit-core` |
 | `web/OrderController` | `@ApiErrors` and `@Idempotent` |
+| `web/OrderPageController`, `templates/error.html` | Error pages for browsers, JSON for everyone else |
 | `web/OrderExporter` | `@ConcurrencyLimit` |
 | `web/SecurityConfiguration` | 401 and 403 responses |
 | `web/DeliveryClient` | 502 when another server is down, logged calls, a failing `@Scheduled` method |
@@ -21,10 +23,12 @@ Orders and payments with every feature of web-kit turned on. It keeps its data i
 | `ApiDocsTest` | Finding typos in `@ApiErrors` |
 | `application*.yml`, `messages*.properties` | Settings and translations |
 
-To keep the payments in Redis instead of memory:
+Repeated payments are recognised in memory, which only works with one server. To use Redis or PostgreSQL instead:
 
 ```bash
+docker compose -f samples/shop/compose.yaml up -d
 SPRING_PROFILES_ACTIVE=local,redis ./gradlew :samples:shop:bootRun
+SPRING_PROFILES_ACTIVE=local,jdbc ./gradlew :samples:shop:bootRun   # creates its table with schema.sql
 ```
 
-Set `REDIS_HOST` and `REDIS_PORT` if it is not on `localhost:6379`.
+For servers of your own, set `REDIS_HOST` and `REDIS_PORT`, or `DB_URL`, `DB_USER` and `DB_PASSWORD`.

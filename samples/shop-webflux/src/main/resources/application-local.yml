@@ -1,0 +1,4 @@
+# web-kit keeps the API document closed everywhere else.
+springdoc:
+  api-docs:
+    enabled: true

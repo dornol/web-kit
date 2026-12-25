@@ -4,6 +4,9 @@ server:
 spring:
   application:
     name: shop
+  autoconfigure:
+    # Only the profile "jdbc" has a database.
+    exclude: org.springframework.boot.jdbc.autoconfigure.DataSourceAutoConfiguration
   http:
     clients:
       connect-timeout: 1s
@@ -13,6 +16,8 @@ spring:
     fallback-to-system-locale: false
 
 web-kit:
+  # Browsers get templates/error.html, other clients still get JSON.
+  html-errors: true
   logging:
     enabled: true
     include-user: true
@@ -20,7 +25,7 @@ web-kit:
     enabled: true
   guard:
     idempotency:
-      # Works with a single server only. See application-redis.yml.
+      # Works with a single server only. See application-redis.yml and application-jdbc.yml.
       store: memory
 
 management:

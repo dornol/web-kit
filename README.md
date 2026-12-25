@@ -46,7 +46,7 @@ Use only one of the starters. With both, Spring Boot starts a Spring MVC applica
 
 ## Quick start
 
-[`samples/shop`](samples/shop) is a small application that uses every feature described here.
+[`samples/shop`](samples/shop) is a small application that uses most of the features described here, and [`samples/shop-webflux`](samples/shop-webflux) is the same with WebFlux.
 
 Define errors in the domain and throw them. `web-kit-core` knows nothing about HTTP or Spring.
 
@@ -587,6 +587,7 @@ web-kit.error.INSUFFICIENT_BALANCE=잔액이 부족합니다
 ./gradlew build                            # compile and test with Boot 4.0
 ./gradlew build -PtestBootVersion=4.2.1    # test with another Boot version
 ./gradlew :samples:shop:bootRun            # run the sample
+./gradlew :samples:shop-webflux:bootRun    # run the one for WebFlux
 ```
 
 `docs/PLAN.md` and `docs/PLAN-2.md` describe the design (in Korean).

@@ -1,0 +1,14 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Error</title>
+</head>
+<body>
+<h1 th:text="${status}">500</h1>
+<p th:text="${detail}">An error occurred</p>
+<p>Code: <span th:text="${code}">INTERNAL_ERROR</span></p>
+<p th:if="${traceId}">Trace id: <span th:text="${traceId}">4bf92f3577b34da6a3ce929d0e0e4736</span></p>
+<p><a href="/">All orders</a></p>
+</body>
+</html>

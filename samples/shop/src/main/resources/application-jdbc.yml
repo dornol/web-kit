@@ -1,0 +1,16 @@
+spring:
+  autoconfigure:
+    exclude:
+  datasource:
+    url: ${DB_URL:jdbc:postgresql://localhost:15432/shop}
+    username: ${DB_USER:shop}
+    password: ${DB_PASSWORD:shop}
+  sql:
+    init:
+      # Runs schema.sql. Real applications put the table into their migrations, for example with Flyway.
+      mode: always
+
+web-kit:
+  guard:
+    idempotency:
+      store: jdbc

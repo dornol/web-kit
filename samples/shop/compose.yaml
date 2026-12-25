@@ -1,0 +1,13 @@
+# For the profiles "redis" and "jdbc". Only reachable from this machine, and on unusual ports, so that the sample does
+# not meet the databases of other projects.
+services:
+  redis:
+    image: redis:7-alpine
+    ports: ["127.0.0.1:16379:6379"]
+  postgres:
+    image: postgres:16-alpine
+    ports: ["127.0.0.1:15432:5432"]
+    environment:
+      POSTGRES_DB: shop
+      POSTGRES_USER: shop
+      POSTGRES_PASSWORD: shop

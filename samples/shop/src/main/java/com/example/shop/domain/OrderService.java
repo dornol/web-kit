@@ -49,6 +49,10 @@ public class OrderService {
         return paid;
     }
 
+    public synchronized List<Order> of(String customer) {
+        return orders.values().stream().filter(order -> order.customer().equals(customer)).toList();
+    }
+
     public synchronized List<Order> all() {
         return new ArrayList<>(orders.values());
     }
