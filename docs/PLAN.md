@@ -40,7 +40,7 @@ web-kit/
 
 빌드는 Gradle Kotlin DSL을 쓴다. 배포 설정은 기존 `excel-kit` 저장소(<https://github.com/dornol/excel-kit>)의 관례를 따른다.
 
-이름만 예약: `web-kit-view-spring-boot-starter`, `web-kit-webflux-spring-boot-starter`.
+이름만 예약: `web-kit-view-spring-boot-starter`. 공통 모듈 `web-kit-web`과 `web-kit-webflux-spring-boot-starter`는 [2차](PLAN-2.md#10-webflux-지원)에서 만들었다.
 
 ## core API
 

@@ -1,0 +1,3 @@
+io.github.dornol.webkit.webflux.WebKitWebFluxAutoConfiguration
+io.github.dornol.webkit.webflux.RequestLoggingAutoConfiguration
+io.github.dornol.webkit.webflux.IdempotencyAutoConfiguration

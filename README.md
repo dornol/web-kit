@@ -4,7 +4,7 @@ Gives every error response of a Spring Boot application the same shape: an RFC 9
 
 - **License:** MIT
 - **JDK:** 17+
-- **Spring Boot:** 4.0, 4.1, 4.2 (Spring MVC). Boot 3 and WebFlux are not supported.
+- **Spring Boot:** 4.0, 4.1, 4.2, with Spring MVC or [WebFlux](#webflux). Boot 3 is not supported.
 
 ```json
 {
@@ -31,15 +31,18 @@ includeBuild("../web-kit")
 ```kotlin
 // build.gradle.kts
 implementation("io.github.dornol:web-kit-mvc-spring-boot-starter")
+// or, for WebFlux
+implementation("io.github.dornol:web-kit-webflux-spring-boot-starter")
 ```
 
 | Module | Use it in | Runtime dependencies |
 | --- | --- | --- |
 | `web-kit-core` | Domain code | None |
 | `web-kit-mvc-spring-boot-starter` | The Spring MVC application | `web-kit-web`, `spring-boot-starter-webmvc` |
-| `web-kit-web` | Nowhere. The starter brings it | `web-kit-core`, `spring-boot-starter`, JSpecify |
+| `web-kit-webflux-spring-boot-starter` | The WebFlux application | `web-kit-web`, `spring-boot-starter-webflux` |
+| `web-kit-web` | Nowhere. The starters bring it | `web-kit-core`, `spring-boot-starter`, JSpecify |
 
-The starter configures itself. Validation, `spring-tx` and Spring Security are optional and are picked up when present.
+Use only one of the starters. With both, Spring Boot starts a Spring MVC application. The starter configures itself. Validation, `spring-tx` and Spring Security are optional and are picked up when present.
 
 ## Quick start
 
@@ -488,6 +491,43 @@ public byte[] exportExcel() { ... }
 
 web-kit answers rejected calls with 503 `SERVICE_UNAVAILABLE`. An `ErrorReporter` is told about them too. Without `policy`, further calls wait instead.
 
+## WebFlux
+
+`web-kit-webflux-spring-boot-starter` has the same features, settings and error responses. The same mistake gets the same JSON as with Spring MVC, except for lists that depend on the framework, such as the media types in the `Accept` header of a 415.
+
+`ErrorReporter`, `@ApiErrors`, `@Idempotent` and the other classes for applications are the same ones. Only the classes for Spring Security are in the package `io.github.dornol.webkit.webflux`, and are connected like this:
+
+```java
+@Bean
+SecurityWebFilterChain chain(ServerHttpSecurity http, ServerAuthenticationEntryPoint entryPoint,
+        ServerAccessDeniedHandler deniedHandler) {
+    return http
+            .authorizeExchange(exchanges -> exchanges.anyExchange().authenticated())
+            .oauth2ResourceServer(server -> server.jwt(jwt -> { })
+                    .authenticationEntryPoint(entryPoint).accessDeniedHandler(deniedHandler))
+            .exceptionHandling(handling -> handling
+                    .authenticationEntryPoint(entryPoint).accessDeniedHandler(deniedHandler))
+            .build();
+}
+```
+
+For springdoc, use one of its `webflux` starters.
+
+What is different:
+
+- An `ErrorReporter` runs on a thread that serves other requests as well. It must not block.
+- Once the first element of a `Flux` has been sent, an error can only end the response. It is still logged, reported and counted. Use `collectList()` if clients need a proper error.
+- `Mono.timeout` around a call throws a plain `TimeoutException`, which is answered with 500, because it does not tell what was slow. Set `spring.http.clients.read-timeout` to get 504.
+- The error responses, the lines of the request log and the reports have the trace id. For the lines of your own code and of the client log, set `spring.reactor.context-propagation=auto`.
+- Bean Validation outside the parameters of controllers, such as in a `@Validated` service, uses the language of the server for its messages.
+
+For `@Idempotent`:
+
+- When the client goes away, WebFlux stops processing its request. web-kit lets requests with a key finish and stores the response, so a repeated request does not do the work twice.
+- The stores block, so web-kit calls them on separate threads. The controller method runs there as well.
+- The request body is read as a whole, up to `spring.http.codecs.max-in-memory-size`. Uploads as `PartEvent` are not supported.
+- It only works for controller methods, not for functional endpoints.
+
 ## Messages and languages
 
 The fixed texts are built in for English and Korean; other languages get English. The language comes from the `LocaleResolver` of the application, by default the `Accept-Language` header.
@@ -538,7 +578,7 @@ web-kit.error.INSUFFICIENT_BALANCE=잔액이 부족합니다
 
 - **Your own `@ExceptionHandler` wins.** A `@RestControllerAdvice` of the application comes first, even without `@Order`.
 - **A `ResponseEntityExceptionHandler` bean replaces the one of web-kit completely**, including the handling of `BusinessException`.
-- An `ErrorController` bean of the application replaces the one of web-kit.
+- An `ErrorController` bean of the application replaces the one of web-kit. With WebFlux, an `ErrorWebExceptionHandler` bean does.
 - Your own `AuthenticationEntryPoint` or `AccessDeniedHandler` bean replaces the default of the same type.
 
 ## Build

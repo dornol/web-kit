@@ -6,23 +6,24 @@
 
 에러 응답 통일 위에, 서비스마다 반복해서 만드는 웹 기능을 더한다. 1차와 같이 Boot 4.0, 4.1, 4.2에서 테스트한다.
 
-| 순서 | 기능                  | 패키지        | 켜지는 조건                    |
-| ---- | --------------------- | ------------- | ------------------------------ |
-| 1    | 에러 알림 훅과 메트릭 | `mvc` (기존)  | `ErrorReporter` 빈, Micrometer |
-| 2    | 요청 로깅             | `mvc.logging` | `web-kit.logging.enabled=true` |
-| 3    | OpenAPI 에러 문서화   | `mvc.openapi` | springdoc                      |
-| 4    | 중복 요청 방지        | `mvc.guard`   | `@Idempotent`를 붙인 API       |
-| 5    | 외부 호출 실패, 정렬  | `mvc` (기존)  | 자동                           |
-| 6    | 백그라운드 에러 알림  | `mvc.task`    | `TaskErrorReporter` 빈         |
-| 7    | 외부 호출 로깅        | `mvc.logging` | `web-kit.client-logging.enabled=true` |
-| 8    | 중복 요청 DB 저장소   | `mvc.guard`   | `web-kit.guard.idempotency.store=jdbc` |
-| 9    | HTML 에러 페이지      | `mvc` (기존)  | `web-kit.html-errors=true`     |
+| 순서 | 기능                  | 패키지                         | 켜지는 조건                            |
+| ---- | --------------------- | ------------------------------ | -------------------------------------- |
+| 1    | 에러 알림 훅과 메트릭 | `web`                          | `ErrorReporter` 빈, Micrometer         |
+| 2    | 요청 로깅             | `mvc.logging`, `webflux`       | `web-kit.logging.enabled=true`         |
+| 3    | OpenAPI 에러 문서화   | `web.openapi`                  | springdoc                              |
+| 4    | 중복 요청 방지        | `web.guard`, `mvc.guard`, `webflux` | `@Idempotent`를 붙인 API          |
+| 5    | 외부 호출 실패, 정렬  | `web.internal`                 | 자동                                   |
+| 6    | 백그라운드 에러 알림  | `web.task`                     | `TaskErrorReporter` 빈                 |
+| 7    | 외부 호출 로깅        | `web.logging`                  | `web-kit.client-logging.enabled=true`  |
+| 8    | 중복 요청 DB 저장소   | `web.guard`                    | `web-kit.guard.idempotency.store=jdbc` |
+| 9    | HTML 에러 페이지      | `mvc`, `webflux`               | `web-kit.html-errors=true`             |
+| 10   | WebFlux 지원          | `webflux`                      | WebFlux 스타터                         |
 
 1번이 요청에 남기는 에러 `code`를 2번이 쓰므로 이 순서로 한다. 단계마다 테스트와 README를 함께 끝낸다.
 
-### 모듈을 나누지 않는다
+### 기능별로 모듈을 나누지 않는다
 
-주로 직접 관리하는 프로젝트에서 쓰므로 모두 `web-kit-mvc-spring-boot-starter`에 넣는다. 대신 아래를 지킨다.
+주로 직접 관리하는 프로젝트에서 쓰므로 기능마다 모듈을 만들지 않는다. MVC와 WebFlux만 스타터를 나눈다([10번](#10-webflux-지원)). 대신 아래를 지킨다.
 
 - 새 필수 의존성을 추가하지 않는다. Redis, springdoc, Micrometer는 `compileOnly`로 두고 앱에 있을 때만 켠다.
 - 기존 앱의 동작을 바꾸는 기능은 설정이나 애노테이션으로 켠다. 예외는 OpenAPI 문서를 기본으로 닫는 것이다.
@@ -188,6 +189,23 @@ Thymeleaf처럼 화면을 만드는 앱에서 브라우저에 JSON 대신 에러
 - 템플릿에 `detail`, `code`, `traceId`와 부가 데이터를 넘긴다. 부가 데이터는 기존 값을 덮어쓰지 않는다.
 - API 서버의 동작이 바뀌지 않도록 기본은 끈다.
 
+## 10. WebFlux 지원
+
+| 모듈 | 내용 |
+| --- | --- |
+| `web-kit-web` | 서블릿도 WebFlux도 모르는 공통 코드. 앱이 쓰는 타입은 `webkit.web` 아래에, 스타터끼리 쓰는 코드는 `webkit.web.internal`에 둔다 |
+| `web-kit-mvc-spring-boot-starter` | 서블릿 필터, 인터셉터, `/error`, HTML 에러 페이지 |
+| `web-kit-webflux-spring-boot-starter` | `WebFilter`, `WebExceptionHandler`, `HandlerAdapter` |
+
+Boot는 webmvc와 webflux가 함께 있으면 서블릿 앱으로 띄운다. 그래서 스타터를 나눌 수밖에 없다.
+
+- **에러 응답**: `ErrorWebExceptionHandler` 하나로 처리한다. 컨트롤러 예외도 아무도 처리하지 않으면 여기까지 오고, 앱의 `@ExceptionHandler`와 Security는 그 안쪽에서 먼저 처리한다. `ResponseEntityExceptionHandler`를 상속한 advice는 필요 없다.
+- **같은 JSON**: Spring이 스택마다 다르게 적은 문구는 MVC에 맞춘다. 같은 컨트롤러를 두 스타터로 띄워 응답을 비교하는 테스트(`parityTest`)로 확인한다.
+- **`traceId`**: MDC 대신 요청의 관측(observation)에서 꺼낸다. 스레드가 바뀌어도 값이 같다.
+- **요청 로깅**: 에러 응답은 모든 필터의 바깥에서 만들어지므로, 최종 status를 알 수 있는 `HttpHandler` 바깥에서 남긴다.
+- **중복 요청 방지**: WebFlux에는 인터셉터가 없어서 컨트롤러를 부르는 `HandlerAdapter` 앞에 하나를 더 둔다. 클라이언트가 끊겨도 처리를 끝내고 응답을 저장한다. 중간에 멈추면 재시도 때 두 번 처리되기 때문이다.
+- **저장소**: 논블로킹 저장소를 따로 만들지 않고, 기존 저장소를 `boundedElastic` 스레드에서 부른다. 저장소 종류와 `IdempotencyStore` 인터페이스가 하나로 유지된다.
+
 ## 하지 않는 것
 
 - 요청·응답 본문 로깅
@@ -209,4 +227,6 @@ Thymeleaf처럼 화면을 만드는 앱에서 브라우저에 JSON 대신 에러
 - [x] PostgreSQL과 MySQL에서 동시에 온 같은 키 중 하나만 처리된다
 - [x] 브라우저는 에러 페이지를, 스크립트는 JSON을 받고, 두 경우의 status와 알림이 같다
 - [x] 새 기능을 켜지 않은 앱의 동작과 필수 의존성이 그대로다
+- [x] 같은 에러에 MVC와 WebFlux가 같은 JSON을 응답한다
+- [x] WebFlux에서 처리 중에 클라이언트가 끊겨도 한 번만 처리되고, 재시도가 저장된 응답을 받는다
 - [x] Boot 4.0, 4.1, 4.2에서 테스트 통과
