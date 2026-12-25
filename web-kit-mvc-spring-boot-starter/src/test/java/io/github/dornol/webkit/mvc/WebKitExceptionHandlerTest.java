@@ -174,7 +174,15 @@ class WebKitExceptionHandlerTest {
         MDC.put("traceId", "4bf92f3577b34da6a3ce929d0e0e4736");
 
         expectProblem(mvc.perform(get("/unknown")), 500, "INTERNAL_ERROR")
-                .andExpect(jsonPath("$.traceId").value("4bf92f3577b34da6a3ce929d0e0e4736"));
+                .andExpect(jsonPath("$.traceId").value("4bf92f3577b34da6a3ce929d0e0e4736"))
+                .andExpect(header().string("X-Trace-Id", "4bf92f3577b34da6a3ce929d0e0e4736"));
+    }
+
+    @Test
+    void omitsTraceIdWithoutTracing() throws Exception {
+        expectProblem(mvc.perform(get("/unknown")), 500, "INTERNAL_ERROR")
+                .andExpect(jsonPath("$.traceId").doesNotExist())
+                .andExpect(header().doesNotExist("X-Trace-Id"));
     }
 
     @ParameterizedTest

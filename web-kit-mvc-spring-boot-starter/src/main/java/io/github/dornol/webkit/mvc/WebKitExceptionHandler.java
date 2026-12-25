@@ -3,12 +3,11 @@ package io.github.dornol.webkit.mvc;
 import io.github.dornol.webkit.core.BusinessException;
 import io.github.dornol.webkit.core.ErrorCode;
 import io.github.dornol.webkit.core.ErrorType;
-import java.net.URI;
+import jakarta.servlet.http.HttpServletRequest;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import org.jspecify.annotations.Nullable;
-import org.slf4j.MDC;
 import org.springframework.context.MessageSource;
 import org.springframework.context.MessageSourceResolvable;
 import org.springframework.context.i18n.LocaleContextHolder;
@@ -146,31 +145,11 @@ class WebKitExceptionHandler extends ResponseEntityExceptionHandler {
     protected ResponseEntity<Object> createResponseEntity(
             @Nullable Object body, HttpHeaders headers, HttpStatusCode status, WebRequest request) {
         if (body instanceof ProblemDetail problem && status.isError()) {
-            if (problem.getInstance() == null) {
-                problem.setInstance(requestPath(request));
-            }
-            if (Problems.property(problem, Problems.CODE) == null) {
-                problem.setProperty(Problems.CODE, ProblemCodes.of(status));
-            }
-            String traceId = MDC.get(Problems.TRACE_ID);
-            if (StringUtils.hasLength(traceId)) {
-                problem.setProperty(Problems.TRACE_ID, traceId);
-            }
+            HttpServletRequest servletRequest = request instanceof ServletWebRequest servletWebRequest
+                    ? servletWebRequest.getRequest() : null;
+            Problems.complete(problem, status, servletRequest);
         }
         return super.createResponseEntity(body, headers, status, request);
-    }
-
-    /** Spring MVC fills in the instance only up to 7.0, so set it here for the same format on every version. */
-    private static @Nullable URI requestPath(WebRequest request) {
-        if (!(request instanceof ServletWebRequest servletRequest)) {
-            return null;
-        }
-        try {
-            return URI.create(servletRequest.getRequest().getRequestURI());
-        }
-        catch (IllegalArgumentException ex) {
-            return null;
-        }
     }
 
     private void log(Exception ex, @Nullable Object body, HttpStatusCode status, boolean logStackTrace) {

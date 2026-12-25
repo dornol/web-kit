@@ -16,6 +16,8 @@ final class WebKitMessages {
     static final String VALIDATION_FAILED = "web-kit.detail.validation-failed";
     static final String CONFLICT = "web-kit.detail.conflict";
     static final String SERVER_ERROR = "web-kit.detail.server-error";
+    static final String UNAUTHORIZED = "web-kit.detail.unauthorized";
+    static final String FORBIDDEN = "web-kit.detail.forbidden";
     static final String TYPE_MISMATCH = "web-kit.message.type-mismatch";
 
     private static final String ERROR_PREFIX = "web-kit.error.";

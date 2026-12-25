@@ -22,13 +22,18 @@ class MissingDependencyTest {
         runner.run(context -> assertThat(context).hasNotFailed()
                 .hasBean("webKitConstraintViolationMapper")
                 .hasBean("webKitDataAccessExceptionMapper")
-                .hasBean("webKitSecurityFilterExceptions"));
+                .hasBean("webKitSecurityFilterExceptions")
+                .hasSingleBean(ProblemAuthenticationEntryPoint.class)
+                .hasSingleBean(ProblemAccessDeniedHandler.class)
+                .hasBean("webKitBearerTokenDelegates"));
     }
 
     @ParameterizedTest
     @CsvSource({"jakarta.validation, webKitConstraintViolationMapper",
             "org.springframework.dao, webKitDataAccessExceptionMapper",
-            "org.springframework.security, webKitSecurityFilterExceptions"})
+            "org.springframework.security, webKitSecurityFilterExceptions",
+            "org.springframework.security, webKitAuthenticationEntryPoint",
+            "org.springframework.security.oauth2, webKitBearerTokenDelegates"})
     void startsWithoutOneOfThem(String missingPackage, String missingBean) {
         runner.withClassLoader(new FilteredClassLoader(missingPackage))
                 .run(context -> assertThat(context).hasNotFailed()

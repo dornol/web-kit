@@ -3,11 +3,14 @@ package io.github.dornol.webkit.mvc;
 import jakarta.validation.ConstraintViolationException;
 import java.util.Set;
 import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnBooleanProperty;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnClass;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnWebApplication;
+import org.springframework.boot.context.properties.EnableConfigurationProperties;
+import org.springframework.boot.web.servlet.FilterRegistrationBean;
 import org.springframework.boot.webmvc.autoconfigure.WebMvcAutoConfiguration;
 import org.springframework.context.ApplicationContext;
 import org.springframework.context.annotation.Bean;
@@ -15,6 +18,13 @@ import org.springframework.context.annotation.Configuration;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.core.AuthenticationException;
+import org.springframework.security.oauth2.server.resource.web.BearerTokenAuthenticationEntryPoint;
+import org.springframework.security.oauth2.server.resource.web.access.BearerTokenAccessDeniedHandler;
+import org.springframework.security.web.AuthenticationEntryPoint;
+import org.springframework.security.web.access.AccessDeniedHandler;
+import org.springframework.web.servlet.DispatcherServlet;
+import org.springframework.web.servlet.LocaleResolver;
+import org.springframework.web.servlet.mvc.method.annotation.RequestMappingHandlerAdapter;
 import org.springframework.web.servlet.mvc.method.annotation.ResponseEntityExceptionHandler;
 
 /**
@@ -26,6 +36,7 @@ import org.springframework.web.servlet.mvc.method.annotation.ResponseEntityExcep
 @AutoConfiguration(before = WebMvcAutoConfiguration.class)
 @ConditionalOnWebApplication(type = ConditionalOnWebApplication.Type.SERVLET)
 @ConditionalOnBooleanProperty(name = "web-kit.enabled", matchIfMissing = true)
+@EnableConfigurationProperties(TraceIdProperties.class)
 public final class WebKitMvcAutoConfiguration {
 
     WebKitMvcAutoConfiguration() {
@@ -44,6 +55,14 @@ public final class WebKitMvcAutoConfiguration {
     @Bean
     WebKitMessages webKitMessages(ApplicationContext context) {
         return new WebKitMessages(context);
+    }
+
+    @Bean
+    FilterRegistrationBean<TraceIdFilter> webKitTraceIdFilter(TraceIdProperties properties) {
+        FilterRegistrationBean<TraceIdFilter> registration =
+                new FilterRegistrationBean<>(new TraceIdFilter(properties.headerName()));
+        registration.setOrder(TraceIdFilter.ORDER);
+        return registration;
     }
 
     @Configuration(proxyBeanMethods = false)
@@ -74,6 +93,46 @@ public final class WebKitMvcAutoConfiguration {
         @Bean
         SecurityFilterExceptions webKitSecurityFilterExceptions() {
             return new SecurityFilterExceptions(Set.of(AccessDeniedException.class, AuthenticationException.class));
+        }
+    }
+
+    @Configuration(proxyBeanMethods = false)
+    @ConditionalOnClass(AuthenticationEntryPoint.class)
+    static class SecurityWebConfiguration {
+
+        @Bean
+        ProblemResponseWriter webKitProblemResponseWriter(WebKitMessages messages,
+                @Qualifier("requestMappingHandlerAdapter") ObjectProvider<RequestMappingHandlerAdapter> adapter,
+                @Qualifier(DispatcherServlet.LOCALE_RESOLVER_BEAN_NAME) ObjectProvider<LocaleResolver> resolver) {
+            return new ProblemResponseWriter(
+                    messages, () -> adapter.getObject().getMessageConverters(), resolver::getIfAvailable);
+        }
+
+        @Bean
+        @ConditionalOnMissingBean(AuthenticationEntryPoint.class)
+        ProblemAuthenticationEntryPoint webKitAuthenticationEntryPoint(
+                ProblemResponseWriter writer, ObjectProvider<SecurityDelegates> delegates) {
+            SecurityDelegates found = delegates.getIfAvailable();
+            return new ProblemAuthenticationEntryPoint(writer, found != null ? found.entryPoint() : null);
+        }
+
+        @Bean
+        @ConditionalOnMissingBean(AccessDeniedHandler.class)
+        ProblemAccessDeniedHandler webKitAccessDeniedHandler(
+                ProblemResponseWriter writer, ObjectProvider<SecurityDelegates> delegates) {
+            SecurityDelegates found = delegates.getIfAvailable();
+            return new ProblemAccessDeniedHandler(writer, found != null ? found.accessDeniedHandler() : null);
+        }
+    }
+
+    @Configuration(proxyBeanMethods = false)
+    @ConditionalOnClass(BearerTokenAuthenticationEntryPoint.class)
+    static class ResourceServerConfiguration {
+
+        @Bean
+        SecurityDelegates webKitBearerTokenDelegates() {
+            return new SecurityDelegates(
+                    new BearerTokenAuthenticationEntryPoint(), new BearerTokenAccessDeniedHandler());
         }
     }
 }

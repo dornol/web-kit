@@ -157,6 +157,8 @@ ErrorType 매핑: INVALID 400, UNAUTHENTICATED 401, PERMISSION_DENIED 403, NOT_F
 | 검증 실패 `detail`                | `web-kit.detail.validation-failed` | 내장 문구             |
 | DB 충돌 `detail`                  | `web-kit.detail.conflict`          | 내장 문구             |
 | 5xx `detail`                      | `web-kit.detail.server-error`      | 내장 문구             |
+| 401 `detail`                      | `web-kit.detail.unauthorized`      | 내장 문구             |
+| 403 `detail`                      | `web-kit.detail.forbidden`         | 내장 문구             |
 | 타입 변환 실패 `errors[].message` | `web-kit.message.type-mismatch`    | 내장 문구             |
 | `@ResponseStatus`의 `reason`      | `reason` 값 자체                   | `reason` 값           |
 
@@ -177,15 +179,16 @@ ErrorType 매핑: INVALID 400, UNAUTHENTICATED 401, PERMISSION_DENIED 403, NOT_F
 - `AuthenticationEntryPoint`와 `AccessDeniedHandler` 빈을 제공한다. code는 기본 코드 표를 따른다. 앱에 같은 타입의 빈이 있으면 해당 빈만 물러난다(`@ConditionalOnMissingBean`).
 - `SecurityFilterChain`은 만들지 않는다. 앱이 빈을 직접 연결한다(resource server 설정 포함).
 - 본문은 앱에 설정된 JSON 변환기로 쓴다. `code` 등이 `properties` 아래로 중첩되지 않아야 한다.
-- 두 빈은 기존 구현(delegate)을 감쌀 수 있다. delegate가 status와 `WWW-Authenticate` 헤더를 정하면 그 뒤에 본문을 쓴다. 본문의 `status`는 delegate가 정한 값과 같아야 한다.
+- 구현 클래스는 `ProblemAuthenticationEntryPoint`와 `ProblemAccessDeniedHandler`다. 기존 구현(delegate)을 감쌀 수 있다. delegate가 status와 `WWW-Authenticate` 헤더를 정하면 그 뒤에 본문을 쓴다. 본문의 `status`는 delegate가 정한 값과 같다.
 - delegate가 `sendError`를 호출하면(Basic 인증 등) 응답이 끝나 버린다. 응답을 감싸 `sendError`를 `setStatus`로 바꾼다.
-- 기본 delegate는 resource server가 classpath에 있으면 `BearerTokenAuthenticationEntryPoint`와 `BearerTokenAccessDeniedHandler`, 없으면 없음이다. Basic 인증은 앱이 delegate를 넘겨 빈을 직접 만든다. 로그인 페이지로 redirect하는 구현은 지원하지 않는다.
+- 기본 delegate는 resource server가 classpath에 있으면 `BearerTokenAuthenticationEntryPoint`와 `BearerTokenAccessDeniedHandler`, 없으면 없음이다. Basic 인증은 앱이 `ProblemResponseWriter` 빈과 delegate를 넘겨 직접 만든다. 로그인 페이지로 redirect하는 구현은 지원하지 않는다.
+- `detail`은 고정 문구다. 인증 예외의 메시지는 본문에 노출하지 않는다. security 필터는 Spring MVC보다 앞이므로 언어는 앱의 `LocaleResolver`에 직접 묻는다.
 
 ### traceId
 
 - 직접 생성하지 않는다. Micrometer Tracing이 MDC에 넣은 `traceId`를 읽는다.
-- 필터가 `X-Trace-Id` 응답 헤더를 붙인다. tracing 필터 뒤, security 필터 앞에 둔다.
-- 헤더 이름은 `web-kit.trace-id.header-name`으로 바꾼다.
+- 필터가 `X-Trace-Id` 응답 헤더를 붙인다. Boot의 tracing 필터(`HIGHEST_PRECEDENCE + 1`) 뒤, security 필터(기본 `-100`) 앞인 `HIGHEST_PRECEDENCE + 10`에 둔다.
+- 헤더 이름은 `web-kit.trace-id.header-name`으로 바꾼다. 성공 응답에도 헤더가 붙는다.
 
 ## 작업 순서와 완료 조건
 
