@@ -619,6 +619,8 @@ web-kit.error.INSUFFICIENT_BALANCE=잔액이 부족합니다
 
 ## Configuration
 
+IDEs that support Spring Boot complete these settings and show their descriptions.
+
 | Property | Default | Description |
 | --- | --- | --- |
 | `web-kit.enabled` | `true` | Turns web-kit off. Its Spring Security beans disappear too, so a filter chain that injects them no longer starts. |

@@ -101,5 +101,37 @@
       "description": "Where requests are counted: \"redis\", or \"memory\" to count on each server alone.",
       "defaultValue": "redis"
     }
+  ],
+  "hints": [
+    {
+      "name": "web-kit.guard.idempotency.store",
+      "values": [
+        {
+          "value": "redis",
+          "description": "The Redis of the application."
+        },
+        {
+          "value": "jdbc",
+          "description": "The database of the application, which needs the table web_kit_idempotency."
+        },
+        {
+          "value": "memory",
+          "description": "For development with a single server."
+        }
+      ]
+    },
+    {
+      "name": "web-kit.guard.rate-limit.store",
+      "values": [
+        {
+          "value": "redis",
+          "description": "All servers count together in the Redis of the application."
+        },
+        {
+          "value": "memory",
+          "description": "Every server counts for itself."
+        }
+      ]
+    }
   ]
 }
