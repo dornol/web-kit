@@ -2,6 +2,9 @@ package io.github.dornol.webkit.mvc;
 
 import io.github.dornol.webkit.core.BusinessException;
 import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
+import java.io.IOException;
+import java.io.UncheckedIOException;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -37,7 +40,7 @@ import org.springframework.web.method.annotation.HandlerMethodValidationExceptio
 import org.springframework.web.servlet.mvc.method.annotation.ResponseEntityExceptionHandler;
 import org.springframework.web.util.DisconnectedClientHelper;
 
-/** Answers every exception that reaches Spring MVC with a {@link ProblemDetail} that has a {@code code}. */
+/** Answers every exception that reaches Spring MVC with a {@link ProblemDetail} that has a {@code code}, or with an error page. */
 @RestControllerAdvice
 @Order(Ordered.LOWEST_PRECEDENCE)
 class WebKitExceptionHandler extends ResponseEntityExceptionHandler {
@@ -46,14 +49,16 @@ class WebKitExceptionHandler extends ResponseEntityExceptionHandler {
     private final @Nullable SecurityFilterExceptions securityFilterExceptions;
     private final WebKitMessages messages;
     private final ErrorRecorder recorder;
+    private final HtmlErrors htmlErrors;
 
     WebKitExceptionHandler(List<ExceptionMapper> mappers,
             @Nullable SecurityFilterExceptions securityFilterExceptions, WebKitMessages messages,
-            ErrorRecorder recorder) {
+            ErrorRecorder recorder, HtmlErrors htmlErrors) {
         this.mappers = mappers;
         this.securityFilterExceptions = securityFilterExceptions;
         this.messages = messages;
         this.recorder = recorder;
+        this.htmlErrors = htmlErrors;
     }
 
     @ExceptionHandler(BusinessException.class)
@@ -145,8 +150,27 @@ class WebKitExceptionHandler extends ResponseEntityExceptionHandler {
         log(ex, body, status, logStackTrace);
         if (request instanceof ServletWebRequest servletRequest) {
             recorder.record(servletRequest.getRequest(), status.value(), Problems.code(body, status), ex);
+            HttpServletResponse response = servletRequest.getResponse();
+            if (body instanceof ProblemDetail problem && status.isError() && response != null
+                    && !response.isCommitted() && htmlErrors.isWantedBy(servletRequest.getRequest())) {
+                sendToErrorPage(problem, headers, status, servletRequest.getRequest(), response);
+                return null;
+            }
         }
         return super.handleExceptionInternal(ex, body, headers, status, request);
+    }
+
+    private void sendToErrorPage(ProblemDetail problem, HttpHeaders headers, HttpStatusCode status,
+            HttpServletRequest request, HttpServletResponse response) {
+        problem.setStatus(status.value());
+        Problems.complete(problem, status, request);
+        headers.forEach((name, values) -> values.forEach(value -> response.addHeader(name, value)));
+        try {
+            htmlErrors.send(request, response, problem);
+        }
+        catch (IOException ex) {
+            throw new UncheckedIOException(ex);
+        }
     }
 
     @Override

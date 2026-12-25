@@ -7,6 +7,12 @@
       "defaultValue": true
     },
     {
+      "name": "web-kit.html-errors",
+      "type": "java.lang.Boolean",
+      "description": "Whether browsers that ask for HTML get the error page of the application instead of JSON.",
+      "defaultValue": false
+    },
+    {
       "name": "web-kit.trace-id.header-name",
       "type": "java.lang.String",
       "description": "Name of the response header that carries the trace id.",

@@ -23,6 +23,7 @@ import org.springframework.boot.webmvc.error.ErrorController;
 import org.springframework.context.ApplicationContext;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.core.env.Environment;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.core.PropertyReferenceException;
 import org.springframework.security.access.AccessDeniedException;
@@ -56,10 +57,15 @@ public final class WebKitMvcAutoConfiguration {
     WebKitExceptionHandler webKitExceptionHandler(
             ObjectProvider<ExceptionMapper> mappers,
             ObjectProvider<SecurityFilterExceptions> securityFilterExceptions, WebKitMessages messages,
-            ErrorRecorder recorder) {
+            ErrorRecorder recorder, HtmlErrors htmlErrors) {
         return new WebKitExceptionHandler(
                 mappers.orderedStream().toList(), securityFilterExceptions.getIfAvailable(), messages,
-                recorder);
+                recorder, htmlErrors);
+    }
+
+    @Bean
+    HtmlErrors webKitHtmlErrors(Environment environment) {
+        return new HtmlErrors(environment.getProperty(HtmlErrors.PROPERTY, Boolean.class, false));
     }
 
     @Bean
@@ -77,9 +83,9 @@ public final class WebKitMvcAutoConfiguration {
     @ConditionalOnMissingBean(value = ErrorController.class, search = SearchStrategy.CURRENT)
     ProblemErrorController webKitErrorController(ObjectProvider<ErrorAttributes> errorAttributes,
             WebProperties properties, ObjectProvider<ErrorViewResolver> viewResolvers, WebKitMessages messages,
-            ErrorRecorder recorder) {
+            ErrorRecorder recorder, HtmlErrors htmlErrors) {
         return new ProblemErrorController(errorAttributes.getIfAvailable(DefaultErrorAttributes::new),
-                properties.getError(), viewResolvers.orderedStream().toList(), messages, recorder);
+                properties.getError(), viewResolvers.orderedStream().toList(), messages, recorder, htmlErrors);
     }
 
     @Bean
@@ -149,10 +155,10 @@ public final class WebKitMvcAutoConfiguration {
         ProblemResponseWriter webKitProblemResponseWriter(WebKitMessages messages,
                 @Qualifier("requestMappingHandlerAdapter") ObjectProvider<RequestMappingHandlerAdapter> adapter,
                 @Qualifier(DispatcherServlet.LOCALE_RESOLVER_BEAN_NAME) ObjectProvider<LocaleResolver> resolver,
-                ErrorRecorder recorder) {
+                ErrorRecorder recorder, HtmlErrors htmlErrors) {
             return new ProblemResponseWriter(
                     messages, () -> adapter.getObject().getMessageConverters(), resolver::getIfAvailable,
-                    recorder);
+                    recorder, htmlErrors);
         }
 
         @Bean

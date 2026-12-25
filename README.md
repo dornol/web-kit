@@ -133,7 +133,7 @@ Good to know:
 - Only the outermost exception counts. A `BusinessException` wrapped in another exception is answered with 500.
 - `ConstraintViolationException` is always 400, even when a service was called with wrong values because of a server bug.
 - Unknown sort fields are only recognized for the built-in and derived methods of repositories. With `@Query` they stay 500, because they look the same as a mistake in the query.
-- Errors outside Spring MVC arrive at `/error`, where browsers that ask for HTML still get the error page of Spring Boot.
+- Errors outside Spring MVC arrive at `/error`, where browsers that ask for HTML still get the error page of Spring Boot. For all other errors they get JSON too, unless you turn on [HTML error pages](#html-error-pages).
 - Requests that the servlet container rejects itself, such as malformed HTTP, are not converted.
 
 ### Validation errors
@@ -154,6 +154,24 @@ Good to know:
 Add `spring-boot-starter-validation` to the application. Without it, Spring ignores `@Valid`.
 
 Malformed JSON and missing or mistyped request parameters fail before validation. They are answered with `BAD_REQUEST` and have no `errors`.
+
+### HTML error pages
+
+By default browsers see the JSON as well. If the application renders pages, for example with Thymeleaf, set `web-kit.html-errors=true`. Requests whose `Accept` header names `text/html` then get the error page, while `fetch` and similar clients still get JSON:
+
+```html
+<!-- templates/error.html, or for single statuses templates/error/409.html and templates/error/4xx.html -->
+<h1 th:text="${status}">500</h1>
+<p th:text="${detail}">An error occurred</p>
+<p th:if="${traceId}">Trace id: <span th:text="${traceId}"></span></p>
+```
+
+- Besides the attributes of Spring Boot, the page has `detail`, `code`, `traceId`, `errors` and the data of a `BusinessException`. Data never replaces another attribute.
+- The status, alerts, metrics and logs are the same as for JSON.
+- This is decided by the request, not by the controller. An API opened in the address bar of a browser shows the error page too.
+- With Spring Security, permit `DispatcherType.ERROR` as shown [below](#spring-security). A login page works with the usual entry point of Spring Security; only the 403 comes from web-kit then.
+- Forms that show their own validation errors with a `BindingResult` are not affected.
+- `@Idempotent` needs a request header, which plain HTML forms cannot send.
 
 ### Calls to other servers
 
@@ -499,6 +517,7 @@ web-kit.error.INSUFFICIENT_BALANCE=잔액이 부족합니다
 | Property | Default | Description |
 | --- | --- | --- |
 | `web-kit.enabled` | `true` | Turns web-kit off. Its Spring Security beans disappear too, so a filter chain that injects them no longer starts. |
+| `web-kit.html-errors` | `false` | Shows the error page of the application to browsers instead of JSON |
 | `web-kit.trace-id.header-name` | `X-Trace-Id` | Name of the trace id header |
 | `web-kit.logging.enabled` | `false` | Logs one line per request |
 | `web-kit.logging.exclude-paths` | `/actuator/**` | Path patterns that are not logged |

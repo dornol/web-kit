@@ -27,14 +27,17 @@ public final class ProblemResponseWriter {
     private final Supplier<List<HttpMessageConverter<?>>> converters;
     private final Supplier<@Nullable LocaleResolver> localeResolver;
     private final ErrorRecorder recorder;
+    private final HtmlErrors htmlErrors;
 
     /** The suppliers are asked per request, since the security filter chain is created before Spring MVC. */
     ProblemResponseWriter(WebKitMessages messages, Supplier<List<HttpMessageConverter<?>>> converters,
-            Supplier<@Nullable LocaleResolver> localeResolver, ErrorRecorder recorder) {
+            Supplier<@Nullable LocaleResolver> localeResolver, ErrorRecorder recorder,
+            HtmlErrors htmlErrors) {
         this.messages = messages;
         this.converters = converters;
         this.localeResolver = localeResolver;
         this.recorder = recorder;
+        this.htmlErrors = htmlErrors;
     }
 
     void write(HttpServletRequest request, HttpServletResponse response, HttpStatusCode status,
@@ -44,6 +47,10 @@ public final class ProblemResponseWriter {
         Problems.complete(problem, status, request);
         recorder.record(request, status.value(), Problems.code(problem, status), exception);
 
+        if (htmlErrors.isWantedBy(request)) {
+            htmlErrors.send(request, response, problem);
+            return;
+        }
         response.resetBuffer();
         response.setStatus(status.value());
         for (HttpMessageConverter<?> converter : converters.get()) {

@@ -16,6 +16,7 @@
 | 6    | 백그라운드 에러 알림  | `mvc.task`    | `TaskErrorReporter` 빈         |
 | 7    | 외부 호출 로깅        | `mvc.logging` | `web-kit.client-logging.enabled=true` |
 | 8    | 중복 요청 DB 저장소   | `mvc.guard`   | `web-kit.guard.idempotency.store=jdbc` |
+| 9    | HTML 에러 페이지      | `mvc` (기존)  | `web-kit.html-errors=true`     |
 
 1번이 요청에 남기는 에러 `code`를 2번이 쓰므로 이 순서로 한다. 단계마다 테스트와 README를 함께 끝낸다.
 
@@ -178,6 +179,15 @@ Boot의 `RestClientCustomizer`, `RestTemplateCustomizer`로 인터셉터를 넣�
 - 문장마다 별도의 짧은 트랜잭션을 쓴다. 앱의 트랜잭션이나 풀의 auto-commit 설정에 영향을 받지 않는다.
 - 만료된 행은 1분에 한 번, 요청 처리 중에 500건까지 기본 키로 지운다.
 
+## 9. HTML 에러 페이지
+
+Thymeleaf처럼 화면을 만드는 앱에서 브라우저에 JSON 대신 에러 페이지를 보여 준다.
+
+- `Accept`에 `text/html`이 JSON보다 먼저 있으면 화면 요청으로 본다. `*/*`는 스크립트로 보고 JSON으로 응답한다. 컨트롤러 종류로 나누지 않는 이유는 404처럼 컨트롤러가 없는 에러가 있기 때문이다.
+- 직접 그리지 않고 `sendError`로 `/error`에 넘긴다. 템플릿을 고르는 규칙은 Boot의 것을 그대로 쓴다.
+- 템플릿에 `detail`, `code`, `traceId`와 부가 데이터를 넘긴다. 부가 데이터는 기존 값을 덮어쓰지 않는다.
+- API 서버의 동작이 바뀌지 않도록 기본은 끈다.
+
 ## 하지 않는 것
 
 - 요청·응답 본문 로깅
@@ -197,5 +207,6 @@ Boot의 `RestClientCustomizer`, `RestTemplateCustomizer`로 인터셉터를 넣�
 - [x] 스케줄 작업이 실패하면 알리고, 다음 실행은 그대로 돈다
 - [x] 외부 호출 로그에 쿼리 문자열이 나오지 않는다
 - [x] PostgreSQL과 MySQL에서 동시에 온 같은 키 중 하나만 처리된다
+- [x] 브라우저는 에러 페이지를, 스크립트는 JSON을 받고, 두 경우의 status와 알림이 같다
 - [x] 새 기능을 켜지 않은 앱의 동작과 필수 의존성이 그대로다
 - [x] Boot 4.0, 4.1, 4.2에서 테스트 통과

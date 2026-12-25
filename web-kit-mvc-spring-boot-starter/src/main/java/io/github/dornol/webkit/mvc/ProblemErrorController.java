@@ -1,6 +1,7 @@
 package io.github.dornol.webkit.mvc;
 
 import io.github.dornol.webkit.core.BusinessException;
+import jakarta.servlet.RequestDispatcher;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
@@ -9,6 +10,7 @@ import java.util.List;
 import java.util.Map;
 import org.jspecify.annotations.Nullable;
 import org.springframework.boot.autoconfigure.web.ErrorProperties;
+import org.springframework.boot.web.error.ErrorAttributeOptions;
 import org.springframework.boot.webmvc.autoconfigure.error.BasicErrorController;
 import org.springframework.boot.webmvc.autoconfigure.error.ErrorViewResolver;
 import org.springframework.boot.webmvc.error.ErrorAttributes;
@@ -21,27 +23,59 @@ import org.springframework.web.servlet.ModelAndView;
 
 /**
  * Answers errors that never reached Spring MVC, such as exceptions in servlet filters and {@code sendError} calls.
- * Browsers that ask for HTML still get the error page of Spring Boot.
+ * Browsers that ask for HTML still get the error page of Spring Boot. With {@link HtmlErrors} it also has the fields of
+ * the problem and shows the errors of Spring MVC.
  */
 class ProblemErrorController extends BasicErrorController {
 
     private final ErrorAttributes errorAttributes;
     private final WebKitMessages messages;
     private final ErrorRecorder recorder;
+    private final HtmlErrors htmlErrors;
 
     ProblemErrorController(ErrorAttributes errorAttributes, ErrorProperties errorProperties,
-            List<ErrorViewResolver> errorViewResolvers, WebKitMessages messages, ErrorRecorder recorder) {
+            List<ErrorViewResolver> errorViewResolvers, WebKitMessages messages, ErrorRecorder recorder,
+            HtmlErrors htmlErrors) {
         super(errorAttributes, errorProperties, errorViewResolvers);
         this.errorAttributes = errorAttributes;
         this.messages = messages;
         this.recorder = recorder;
+        this.htmlErrors = htmlErrors;
     }
 
     @Override
     public ModelAndView errorHtml(HttpServletRequest request, HttpServletResponse response) {
         HttpStatus status = getStatus(request);
-        recorder.record(request, status.value(), ProblemCodes.of(status), exception(request));
+        Throwable exception = exception(request);
+        String code = ProblemCodes.of(status);
+        if (htmlErrors.isEnabled() && status.isError()) {
+            ProblemDetail problem = HtmlErrors.problem(request);
+            if (problem == null) {
+                problem = problem(status, exception, request);
+                HtmlErrors.setProblem(request, problem);
+                // Decides the status and the template.
+                request.setAttribute(RequestDispatcher.ERROR_STATUS_CODE, problem.getStatus());
+            }
+            status = HttpStatus.valueOf(problem.getStatus());
+            code = Problems.code(problem, status);
+        }
+        recorder.record(request, status.value(), code, exception);
         return super.errorHtml(request, response);
+    }
+
+    /** Adds the fields of the problem to the model of the error page. Data of the exception never replaces others. */
+    @Override
+    protected Map<String, @Nullable Object> getErrorAttributes(
+            HttpServletRequest request, ErrorAttributeOptions options) {
+        Map<String, @Nullable Object> model = new LinkedHashMap<>(super.getErrorAttributes(request, options));
+        ProblemDetail problem = HtmlErrors.problem(request);
+        if (problem != null) {
+            model.put("detail", problem.getDetail());
+            if (problem.getProperties() != null) {
+                problem.getProperties().forEach(model::putIfAbsent);
+            }
+        }
+        return model;
     }
 
     @Override
@@ -51,6 +85,14 @@ class ProblemErrorController extends BasicErrorController {
             return super.error(request);
         }
         Throwable exception = exception(request);
+        ProblemDetail problem = problem(status, exception, request);
+        HttpStatus responseStatus = HttpStatus.valueOf(problem.getStatus());
+        recorder.record(request, responseStatus.value(), Problems.code(problem, responseStatus), exception);
+        return ResponseEntity.status(responseStatus)
+                .contentType(MediaType.APPLICATION_PROBLEM_JSON).body(toMap(problem));
+    }
+
+    private ProblemDetail problem(HttpStatus status, @Nullable Throwable exception, HttpServletRequest request) {
         ProblemDetail problem;
         if (exception instanceof BusinessException ex) {
             // The container only knows 500 for exceptions, but the error code says more.
@@ -60,11 +102,8 @@ class ProblemErrorController extends BasicErrorController {
             problem = ProblemDetail.forStatus(status);
             problem.setDetail(Problems.fixedDetail(status, messages));
         }
-        HttpStatus responseStatus = HttpStatus.valueOf(problem.getStatus());
-        Problems.complete(problem, responseStatus, request);
-        recorder.record(request, responseStatus.value(), Problems.code(problem, responseStatus), exception);
-        return ResponseEntity.status(responseStatus)
-                .contentType(MediaType.APPLICATION_PROBLEM_JSON).body(toMap(problem));
+        Problems.complete(problem, HttpStatus.valueOf(problem.getStatus()), request);
+        return problem;
     }
 
     private @Nullable Throwable exception(HttpServletRequest request) {
