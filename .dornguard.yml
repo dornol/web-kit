@@ -1,0 +1,36 @@
+# 실행: dornguard check
+# package-cycles는 넣지 않는다. 자동 설정은 internal을 만들고 internal은 공개 타입을 쓰므로 순환이 생기지만, 한 모듈 안의 일이다.
+version: 1
+profiles: [spring-boot, java-review, java-design, jspecify, security, rest-api, javascript, html, format]
+java_target: 17
+
+ignore:
+  # 테스트: src/test, src/optionalTest, src/parityTest
+  - path: "**/src/*est/**"
+    rule: spring.field-injection
+    reason: "테스트 클래스는 Spring이 만들지 않으므로 필드 주입이 일반적이다."
+  - path: "**/src/*est/**"
+    rule: java.jspecify-null-marked
+    reason: "null 계약은 배포하는 코드에만 필요하다."
+  - path: "**/src/*est/**"
+    rule: security.csrf-disabled
+    reason: "테스트용 보안 설정이며 브라우저 세션을 쓰지 않는다."
+  - path: "**/src/*est/**"
+    rule: java.fully-qualified-type
+    reason: "테스트의 record Order와 Spring의 @Order 이름이 겹친다."
+
+  # 샘플
+  - path: samples/
+    rule: java.jspecify-null-marked
+    reason: "샘플은 web-kit 사용법만 보여 준다. JSpecify는 앱의 선택이다."
+  - path: "samples/*/src/main/java/com/example/shop/web/SecurityConfiguration.java"
+    rule: security.csrf-disabled
+    reason: "요청마다 인증 정보를 직접 보내는 API다. 브라우저 세션에서는 켜 두라는 주석이 코드에 있다."
+
+  # 라이브러리
+  - path: web-kit-web/src/main/java/io/github/dornol/webkit/web/guard/IdempotencyErrorsCustomizer.java
+    rule: java.fully-qualified-type
+    reason: "Swagger와 Spring의 MediaType 이름이 겹친다."
+  - path: web-kit-web/src/main/java/io/github/dornol/webkit/web/openapi/ErrorResponsesCustomizer.java
+    rule: java.fully-qualified-type
+    reason: "Swagger와 Spring의 MediaType 이름이 겹친다."

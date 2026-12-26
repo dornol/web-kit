@@ -770,7 +770,10 @@ IDEs that support Spring Boot complete these settings and show their description
 ./gradlew build -PtestBootVersion=4.2.1    # test with another Boot version
 ./gradlew :samples:shop:bootRun            # run the sample
 ./gradlew :samples:shop-webflux:bootRun    # run the one for WebFlux
+dornguard check                            # code quality rules, see .dornguard.yml
 ```
+
+[dornguard](https://github.com/dornol/dornguard) is a separate tool and not part of the Gradle build.
 
 `docs/PLAN.md`, `docs/PLAN-2.md` and `docs/PLAN-3.md` describe the design (in Korean).
 
