@@ -60,6 +60,25 @@ jobs:
           path: '**/build/reports/tests/'
           retention-days: 14
 
+  # 배포할 jar와 POM을 별도 프로젝트에서 받아 써 본다.
+  consumers:
+    name: Published artifacts
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Set up JDK
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 21
+          cache: gradle
+
+      - name: Verify consumers
+        run: scripts/verify-consumers.sh
+
   dornguard:
     name: Code quality
     runs-on: ubuntu-latest

@@ -1,0 +1,66 @@
+name: Maven Central upload
+
+# v0.1.0 같은 태그를 푸시하면 Central Portal에 올린다. 공개는 Portal에서 직접 한다. docs/RELEASE.md 참고.
+on:
+  push:
+    tags:
+      - "v[0-9]+.[0-9]+.[0-9]+"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: maven-central-upload
+  cancel-in-progress: false
+
+jobs:
+  upload:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    environment: dornol
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Set up JDK
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 21
+          cache: gradle
+
+      # 서명 키를 꺼내기 전에 확인한다.
+      - name: Verify
+        run: |
+          ./gradlew verifyReleaseVersion
+          ./gradlew build --parallel
+          scripts/verify-consumers.sh
+
+      - name: Upload to Central Portal
+        env:
+          SIGNING_SECRET_KEY: ${{ secrets.SIGNING_SECRET_KEY }}
+          SIGNING_KEYID: ${{ secrets.SIGNING_KEYID }}
+          SIGNING_PASSWORD: ${{ secrets.SIGNING_PASSWORD }}
+          MAVEN_CENTRAL_USERNAME: ${{ secrets.MAVEN_CENTRAL_USERNAME }}
+          MAVEN_CENTRAL_PASSWORD: ${{ secrets.MAVEN_CENTRAL_PASSWORD }}
+        run: |
+          for name in SIGNING_SECRET_KEY SIGNING_KEYID SIGNING_PASSWORD MAVEN_CENTRAL_USERNAME MAVEN_CENTRAL_PASSWORD; do
+            [ -n "${!name}" ] || { echo "::error::Secret $name is missing in the environment 'dornol'"; exit 1; }
+          done
+          umask 077
+          mkdir -p ~/.gradle
+          printf '%s' "$SIGNING_SECRET_KEY" | base64 --decode > "$RUNNER_TEMP/secring.gpg"
+          {
+            echo "mavenCentralUsername=$MAVEN_CENTRAL_USERNAME"
+            echo "mavenCentralPassword=$MAVEN_CENTRAL_PASSWORD"
+            echo "signing.keyId=$SIGNING_KEYID"
+            echo "signing.password=$SIGNING_PASSWORD"
+            echo "signing.secretKeyRingFile=$RUNNER_TEMP/secring.gpg"
+          } >> ~/.gradle/gradle.properties
+          ./gradlew publishToMavenCentral
+          echo "Uploaded. Publish it at https://central.sonatype.com/publishing/deployments" >> "$GITHUB_STEP_SUMMARY"
+
+      # setup-java가 ~/.gradle을 캐시하므로 남기지 않는다.
+      - name: Remove credentials
+        if: always()
+        run: rm -f ~/.gradle/gradle.properties "$RUNNER_TEMP/secring.gpg"

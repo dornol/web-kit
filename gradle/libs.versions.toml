@@ -5,6 +5,7 @@ jspecify = "1.0.1"
 junit = "6.1.3"
 # spring-boot 버전에 맞춘다. 테스트는 Boot 버전마다 맞는 springdoc을 쓴다.
 springdoc = "3.0.3"
+vanniktech-publish = "0.37.0"
 
 [libraries]
 spring-boot-dependencies = { module = "org.springframework.boot:spring-boot-dependencies", version.ref = "spring-boot" }
@@ -19,4 +20,5 @@ junit-jupiter = { module = "org.junit.jupiter:junit-jupiter" }
 junit-platform-launcher = { module = "org.junit.platform:junit-platform-launcher" }
 
 [plugins]
+vanniktech-publish = { id = "com.vanniktech.maven.publish", version.ref = "vanniktech-publish" }
 spring-boot = { id = "org.springframework.boot", version.ref = "spring-boot" }
