@@ -683,6 +683,16 @@ web-kit.error.INSUFFICIENT_BALANCE=잔액이 부족합니다
 | `web-kit.detail.forbidden` | 403 from Spring Security |
 | `web-kit.message.type-mismatch` | `errors[].message` when a form value has the wrong type |
 
+Other errors of Spring, such as an unknown address or a number that is not one, have the English texts of Spring. Translate them with the keys of Spring, `problemDetail.` and the class of the exception:
+
+```properties
+# messages_ko.properties, for Spring MVC
+problemDetail.org.springframework.web.servlet.resource.NoResourceFoundException=페이지를 찾을 수 없습니다
+problemDetail.org.springframework.beans.TypeMismatchException=''{0}'' 값의 형식이 올바르지 않습니다
+```
+
+WebFlux has classes of its own, such as `org.springframework.web.reactive.resource.NoResourceFoundException`.
+
 - Spring Boot needs the base file `messages.properties`, even an empty one. With only `messages_ko.properties` it ignores the messages.
 - Set `spring.messages.fallback-to-system-locale=false`. By default, Spring Boot answers a language without its own file in the language of the server: on a Korean server, an English request would get the text of `messages_ko.properties`.
 - Requests without `Accept-Language` get the default language of the server. Set `spring.web.locale` to choose it.
