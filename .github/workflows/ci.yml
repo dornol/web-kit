@@ -1,0 +1,88 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+# 같은 브랜치에 새로 푸시하면 이전 실행은 멈춘다.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  # 컴파일은 항상 Boot 4.0과 JDK 21로 하고, 테스트할 때의 Boot와 Java만 바꾼다.
+  test:
+    name: Boot ${{ matrix.boot }}, Java ${{ matrix.java }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { boot: 4.0.11, java: 17 }
+          - { boot: 4.1.4, java: 21 }
+          - { boot: 4.2.1, java: 25 }
+
+    steps:
+      - uses: actions/checkout@v7
+
+      # Gradle은 마지막에 적은 JDK 21로 실행한다.
+      - name: Set up JDK
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: |
+            ${{ matrix.java }}
+            21
+          cache: gradle
+
+      # 저장소 테스트는 Docker로 PostgreSQL, MySQL, Redis를 띄운다.
+      - name: Build & Test
+        run: >
+          ./gradlew build --continue --parallel
+          -PtestBootVersion=${{ matrix.boot }}
+          -PtestJavaVersion=${{ matrix.java }}
+          -Porg.gradle.java.installations.fromEnv=JAVA_HOME_17_X64,JAVA_HOME_21_X64,JAVA_HOME_25_X64
+
+      - name: Verify Javadocs
+        run: ./gradlew javadoc
+
+      - name: Upload test reports on failure
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: test-reports-boot-${{ matrix.boot }}
+          path: '**/build/reports/tests/'
+          retention-days: 14
+
+  dornguard:
+    name: Code quality
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      DORNGUARD_VERSION: v0.0.10
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Set up JDK
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 21
+          cache: gradle
+
+      - name: Install dornguard
+        run: |
+          curl -fsSL --retry 3 -o "$RUNNER_TEMP/install.sh" \
+            "https://raw.githubusercontent.com/dornol/dornguard/$DORNGUARD_VERSION/scripts/install.sh"
+          sh "$RUNNER_TEMP/install.sh" "$DORNGUARD_VERSION" --with-deps
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+
+      - name: Check
+        run: dornguard check

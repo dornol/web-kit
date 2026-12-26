@@ -775,6 +775,8 @@ dornguard check                            # code quality rules, see .dornguard.
 
 [dornguard](https://github.com/dornol/dornguard) is a separate tool and not part of the Gradle build.
 
+CI runs both for every push to `main` and every pull request: the tests with Boot 4.0 on Java 17, 4.1 on Java 21 and 4.2 on Java 25. The tests need Docker.
+
 `docs/PLAN.md`, `docs/PLAN-2.md` and `docs/PLAN-3.md` describe the design (in Korean).
 
 ## License
