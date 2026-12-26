@@ -113,6 +113,10 @@ class ShopApplicationTest {
 
         assertProblem(response, 502, "BAD_GATEWAY");
         String traceId = response.headers().firstValue("X-Trace-Id").orElseThrow();
+        // The line for the request is written after the response.
+        for (int i = 0; i < 50 && !output.getAll().contains("GET " + location + "/delivery 502 "); i++) {
+            Thread.sleep(100);
+        }
         assertThat(output)
                 .containsPattern(traceId + ".*Call GET http://localhost:9/deliveries/\\d+ failed \\d+ms")
                 .contains("ALERT GET " + location + "/delivery failed with BAD_GATEWAY, traceId=" + traceId)

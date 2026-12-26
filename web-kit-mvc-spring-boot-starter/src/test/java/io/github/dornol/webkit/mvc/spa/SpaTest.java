@@ -96,13 +96,15 @@ class SpaTest {
         assertThat(send(port, "GET", "/hello", BROWSER).body()).isEqualTo("hello");
     }
 
+    /** Has its own address, because lines of the other tests may arrive late. */
     @Test
     void thePageIsNoErrorInTheLog(CapturedOutput output) throws Exception {
-        send(port, "GET", "/orders/1", BROWSER);
-        for (int i = 0; i < 50 && !output.getAll().contains("GET /orders/1 200"); i++) {
+        send(port, "GET", "/pages/log", BROWSER);
+        for (int i = 0; i < 50 && !output.getAll().contains("GET /pages/log 200"); i++) {
             Thread.sleep(50);
         }
-        assertThat(output).contains("GET /orders/1 200").doesNotContain("code=NOT_FOUND", "404 NOT_FOUND");
+        assertThat(output.getAll().lines().filter(line -> line.contains("pages/log")))
+                .anyMatch(line -> line.contains("GET /pages/log 200")).noneMatch(line -> line.contains("NOT_FOUND"));
     }
 
     @Test
