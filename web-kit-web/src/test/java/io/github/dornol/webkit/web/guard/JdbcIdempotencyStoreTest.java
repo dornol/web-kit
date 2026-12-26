@@ -16,6 +16,7 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicLong;
+import java.util.function.Consumer;
 import java.util.stream.IntStream;
 import javax.sql.DataSource;
 import org.junit.jupiter.api.AfterAll;
@@ -201,22 +202,52 @@ class JdbcIdempotencyStoreTest {
             assertThat(rows()).isEqualTo(2);
         }
 
+        /** Another server takes the row over between the search for expired rows and their removal. */
         @Test
-        void failedCleanupDoesNotAffectTheRequest() {
-            DataSource withoutCleanup = new DelegatingDataSource(dataSource) {
+        void cleanupKeepsRowsThatAreInUseAgain() {
+            store.putIfAbsent("k", "a", TTL);
+            AtomicInteger takeovers = new AtomicInteger();
+            JdbcIdempotencyStore cleaning = new JdbcIdempotencyStore(intercepted(sql -> {
+                if (sql.startsWith("DELETE")) {
+                    takeovers.incrementAndGet();
+                    jdbc.update("UPDATE web_kit_idempotency SET content = 'b', expires_at = ? WHERE id = 'k'",
+                            clock.get() + TTL.toMillis());
+                }
+            }), clock::get);
+            clock.addAndGet(Duration.ofMinutes(2).toMillis());
+
+            cleaning.putIfAbsent("new", "a", TTL);
+
+            assertThat(takeovers).hasValue(1);
+            assertThat(jdbc.queryForList("SELECT content FROM web_kit_idempotency WHERE id = 'k'", String.class))
+                    .containsExactly("b");
+        }
+
+        /** Calls the action with every statement before it is prepared. */
+        private DataSource intercepted(Consumer<String> action) {
+            return new DelegatingDataSource(dataSource) {
                 @Override
                 public Connection getConnection() throws SQLException {
                     Connection connection = super.getConnection();
                     return (Connection) Proxy.newProxyInstance(getClass().getClassLoader(),
                             new Class<?>[] {Connection.class}, (proxy, method, args) -> {
-                                if (args != null && args[0] instanceof String sql && sql.contains("ORDER BY")) {
-                                    failures.incrementAndGet();
-                                    throw new SQLException("cleanup");
+                                if (args != null && args[0] instanceof String sql) {
+                                    action.accept(sql);
                                 }
                                 return method.invoke(connection, args);
                             });
                 }
             };
+        }
+
+        @Test
+        void failedCleanupDoesNotAffectTheRequest() {
+            DataSource withoutCleanup = intercepted(sql -> {
+                if (sql.contains("ORDER BY")) {
+                    failures.incrementAndGet();
+                    throw new IllegalStateException("cleanup");
+                }
+            });
             JdbcIdempotencyStore failing = new JdbcIdempotencyStore(withoutCleanup, clock::get);
             clock.addAndGet(Duration.ofMinutes(2).toMillis());
 

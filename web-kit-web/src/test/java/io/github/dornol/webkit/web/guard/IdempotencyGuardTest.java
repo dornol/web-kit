@@ -13,6 +13,8 @@ import java.util.List;
 import java.util.concurrent.atomic.AtomicLong;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.springframework.beans.factory.support.StaticListableBeanFactory;
 import org.springframework.boot.context.properties.bind.Binder;
 import org.springframework.boot.context.properties.source.MapConfigurationPropertySource;
@@ -42,6 +44,13 @@ class IdempotencyGuardTest {
 
     private static StoredResponse response(String body) {
         return new StoredResponse("same", 200, List.of(), body.getBytes());
+    }
+
+    @ParameterizedTest
+    @CsvSource({"408, true", "425, true", "429, true", "500, true", "503, true",
+            "200, false", "400, false", "404, false", "409, false", "422, false"})
+    void onlyTemporaryErrorsMayBeRepeated(int status, boolean temporary) {
+        assertThat(IdempotencyGuard.isTemporary(status)).isEqualTo(temporary);
     }
 
     @Test

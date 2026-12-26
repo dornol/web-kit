@@ -8,7 +8,6 @@ import io.github.dornol.webkit.web.ErrorReport;
 import io.github.dornol.webkit.web.ErrorReporter;
 import java.net.InetAddress;
 import java.net.InetSocketAddress;
-import java.net.ServerSocket;
 import java.time.Duration;
 import java.util.List;
 import java.util.concurrent.CopyOnWriteArrayList;
@@ -41,7 +40,8 @@ import org.springframework.web.client.RestTemplate;
 class RemoteCallErrorsTest {
 
     static HttpServer server;
-    static int closedPort;
+    /** Nothing listens there. A port that was free a moment ago may belong to another test by now. */
+    static final int CLOSED_PORT = 1;
 
     @Autowired
     MockMvc mvc;
@@ -84,9 +84,6 @@ class RemoteCallErrorsTest {
             exchange.close();
         });
         server.start();
-        try (ServerSocket socket = new ServerSocket(0)) {
-            closedPort = socket.getLocalPort();
-        }
     }
 
     private static void sleep(long millis) {
@@ -168,7 +165,7 @@ class RemoteCallErrorsTest {
 
         @GetMapping("/call")
         String call(@RequestParam String client, @RequestParam String target) {
-            String url = target.equals("refused") ? "http://localhost:" + closedPort + "/"
+            String url = target.equals("refused") ? "http://localhost:" + CLOSED_PORT + "/"
                     : "http://localhost:" + server.getAddress().getPort() + target;
             if (client.equals("template")) {
                 return new RestTemplate(simple()).getForObject(url, String.class);

@@ -6,7 +6,10 @@ import static org.awaitility.Awaitility.await;
 import io.github.dornol.webkit.core.BusinessException;
 import io.github.dornol.webkit.core.ErrorCode;
 import io.github.dornol.webkit.core.ErrorType;
+import jakarta.servlet.AsyncContext;
+import jakarta.servlet.DispatcherType;
 import jakarta.servlet.Filter;
+import jakarta.servlet.http.HttpServlet;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import java.net.URI;
@@ -30,6 +33,7 @@ import org.springframework.boot.test.system.CapturedOutput;
 import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.boot.web.servlet.FilterRegistrationBean;
+import org.springframework.boot.web.servlet.ServletRegistrationBean;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.ResponseEntity;
@@ -68,7 +72,7 @@ class RequestLoggingTest {
     @CsvSource({"/ok, 200, ", "/empty-404, 404, ", "/missing, 404, NOT_FOUND", "/business, 409, SAMPLE",
             "/unknown, 500, INTERNAL_ERROR", "/filter/throw, 500, INTERNAL_ERROR", "/filter/business, 409, SAMPLE",
             "/filter/send, 503, SERVICE_UNAVAILABLE", "/async/ok, 200, ", "/async/fail, 409, SAMPLE",
-            "/committed, 200, INTERNAL_ERROR"})
+            "/async/again, 202, ", "/committed, 200, INTERNAL_ERROR"})
     void logsOneLineWithTheFinalResult(String path, int status, String code, CapturedOutput output) throws Exception {
         send(path);
 
@@ -152,6 +156,25 @@ class RequestLoggingTest {
                     default -> chain.doFilter(request, response);
                 }
             });
+        }
+
+        /** Starts the asynchronous part a second time, which Spring MVC itself never does. */
+        @Bean
+        ServletRegistrationBean<HttpServlet> asyncAgain() {
+            return new ServletRegistrationBean<>(new HttpServlet() {
+                @Override
+                protected void doGet(HttpServletRequest request, HttpServletResponse response) {
+                    AsyncContext context = request.startAsync();
+                    if (request.getDispatcherType() == DispatcherType.REQUEST) {
+                        context.dispatch();
+                        return;
+                    }
+                    context.start(() -> {
+                        response.setStatus(202);
+                        context.complete();
+                    });
+                }
+            }, "/async/again");
         }
     }
 

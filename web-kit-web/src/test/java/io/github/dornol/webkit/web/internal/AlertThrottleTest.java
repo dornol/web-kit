@@ -44,6 +44,19 @@ class AlertThrottleTest {
     }
 
     @Test
+    void countsEveryIntervalFromTheStart() {
+        try (var throttle = throttle(Duration.ofMillis(500))) {
+            throttle.add("k", "a");
+            throttle.add("k", "b");
+            throttle.add("k", "c");
+            await().atMost(Duration.ofSeconds(5)).until(() -> sent.size() == 2);
+            throttle.add("k", "d");
+            await().atMost(Duration.ofSeconds(5)).until(() -> sent.size() == 3);
+            assertThat(sent).containsExactly("a x1", "c x2", "d x1");
+        }
+    }
+
+    @Test
     void startsAgainAfterAQuietInterval() throws Exception {
         try (var throttle = throttle(Duration.ofMillis(100))) {
             throttle.add("k", "a");

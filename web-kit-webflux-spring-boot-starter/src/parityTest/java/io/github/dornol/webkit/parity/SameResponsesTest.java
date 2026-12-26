@@ -35,6 +35,7 @@ import java.util.concurrent.CopyOnWriteArrayList;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
@@ -43,6 +44,8 @@ import org.springframework.boot.WebApplicationType;
 import org.springframework.boot.autoconfigure.EnableAutoConfiguration;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnWebApplication;
 import org.springframework.boot.builder.SpringApplicationBuilder;
+import org.springframework.boot.test.system.CapturedOutput;
+import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.context.ConfigurableApplicationContext;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Import;
@@ -64,6 +67,7 @@ import org.springframework.web.server.WebFilter;
 import reactor.core.publisher.Mono;
 
 /** Clients must not notice whether a service uses Spring MVC or WebFlux. */
+@ExtendWith(OutputCaptureExtension.class)
 class SameResponsesTest {
 
     static final HttpClient CLIENT = HttpClient.newHttpClient();
@@ -147,6 +151,15 @@ class SameResponsesTest {
         // The original exception, once from each server.
         assertThat(REPORTS).hasSize(status == 500 ? 2 : 0)
                 .allSatisfy(report -> assertThat(report.exception()).isInstanceOf(LibraryException.class));
+    }
+
+    @Test
+    void failingMapperIsInTheLog(CapturedOutput output) throws Exception {
+        for (var app : List.of(mvc, webflux)) {
+            int before = output.getAll().length();
+            assertThat(send(app, "GET", "/library/broken", "en", Map.of(), null).status()).isEqualTo(500);
+            assertThat(output.getAll().substring(before)).containsPattern("WARN .*ErrorCodeMapper .* failed");
+        }
     }
 
     /** The error dispatch of Spring MVC writes the fields in another order. */

@@ -5,7 +5,6 @@ import static org.assertj.core.api.Assertions.assertThat;
 import com.sun.net.httpserver.HttpServer;
 import java.net.InetAddress;
 import java.net.InetSocketAddress;
-import java.net.ServerSocket;
 import java.time.Duration;
 import java.util.concurrent.Executors;
 import org.junit.jupiter.api.AfterAll;
@@ -41,7 +40,8 @@ import reactor.util.retry.Retry;
 class WebClientTest {
 
     static HttpServer server;
-    static int closedPort;
+    /** Nothing listens there. A port that was free a moment ago may belong to another test by now. */
+    static final int CLOSED_PORT = 1;
 
     @Autowired
     WebTestClient client;
@@ -75,9 +75,6 @@ class WebClientTest {
             exchange.close();
         });
         server.start();
-        try (ServerSocket socket = new ServerSocket(0)) {
-            closedPort = socket.getLocalPort();
-        }
     }
 
     private static void sleep() {
@@ -151,7 +148,7 @@ class WebClientTest {
         }
 
         private Mono<Item> get(String target) {
-            String url = target.equals("refused") ? "http://localhost:" + closedPort + "/"
+            String url = target.equals("refused") ? "http://localhost:" + CLOSED_PORT + "/"
                     : "http://localhost:" + server.getAddress().getPort() + target;
             return client.get().uri(url).retrieve().bodyToMono(Item.class);
         }

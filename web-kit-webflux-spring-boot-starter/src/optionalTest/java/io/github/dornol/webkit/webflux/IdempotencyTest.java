@@ -49,6 +49,7 @@ import org.springframework.security.web.server.SecurityWebFilterChain;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RequestPart;
@@ -109,7 +110,7 @@ class IdempotencyTest {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"/pay", "/stream", "/nothing", "/void"})
+    @ValueSource(strings = {"/pay", "/stream", "/lines", "/nothing", "/void"})
     void repeatedRequestGetsTheStoredResponse(String path) throws Exception {
         String key = newKey();
         HttpResponse<String> first = send(path, key, "{\"item\":\"책\"}");
@@ -121,6 +122,10 @@ class IdempotencyTest {
         assertThat(second.body()).isEqualTo(first.body());
         assertThat(second.headers().firstValue("Idempotency-Replayed")).contains("true");
         assertThat(CALLS).hasValue(1);
+
+        // Filters in front, here the one for the trace id, add their headers to every response themselves.
+        assertThat(second.headers().allValues("x-trace-id")).hasSize(1)
+                .isNotEqualTo(first.headers().allValues("x-trace-id"));
 
         // Everything but the marker and the cookie is the same, and no header is there twice.
         var expected = new TreeMap<>(first.headers().map());
@@ -140,13 +145,17 @@ class IdempotencyTest {
     }
 
     @Test
-    void differentKeysAndUsersAreIndependent() throws Exception {
+    void differentKeysUsersAndMethodsAreIndependent() throws Exception {
         String key = newKey();
         send("/pay", key, "{\"item\":\"a\"}");
         send("/pay", newKey(), "{\"item\":\"a\"}");
         HttpResponse<String> otherUser = client.send(
                 request("/pay", "lee", key, "application/json", "{\"item\":\"a\"}").build(), BodyHandlers.ofString());
 
+        HttpResponse<String> otherMethod = client.send(request("/pay", "kim", key, "application/json",
+                "{\"item\":\"a\"}").PUT(BodyPublishers.ofString("{\"item\":\"a\"}")).build(), BodyHandlers.ofString());
+
+        assertThat(otherMethod.body()).isEqualTo("changed 4");
         assertThat(otherUser.body()).contains("\"number\":3");
         assertThat(otherUser.headers().firstValue("Idempotency-Replayed")).isEmpty();
     }
@@ -359,6 +368,20 @@ class IdempotencyTest {
                 return ResponseEntity.created(URI.create("/payments/" + number))
                         .header("Set-Cookie", "a=b").body(new Receipt(number, body.item()));
             });
+        }
+
+        /** The same path as the payment. */
+        @Idempotent
+        @PutMapping("/pay")
+        String change(@RequestBody Payment payment) {
+            return "changed " + CALLS.incrementAndGet();
+        }
+
+        /** Flushes after every line. */
+        @Idempotent
+        @PostMapping(path = "/lines", produces = "application/x-ndjson")
+        Flux<Receipt> lines(@RequestBody Payment payment) {
+            return stream(payment);
         }
 
         @Idempotent
