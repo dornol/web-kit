@@ -7,11 +7,10 @@ spring:
       timeout: 1s
 
 web-kit:
-  guard:
-    idempotency:
-      store: redis
-    rate-limit:
-      store: redis
+  idempotency:
+    store: redis
+  rate-limit:
+    store: redis
 
 management:
   health:

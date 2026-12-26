@@ -43,7 +43,7 @@ import org.springframework.web.servlet.View;
 
 /** Error dispatches need a real server; MockMvc does not perform them. */
 @SpringBootTest(webEnvironment = WebEnvironment.RANDOM_PORT,
-        properties = {"web-kit.html-errors=true", "web-kit.logging.enabled=true"})
+        properties = {"web-kit.html-errors=true", "web-kit.request-logging.enabled=true"})
 @ExtendWith(OutputCaptureExtension.class)
 class HtmlErrorsTest {
 

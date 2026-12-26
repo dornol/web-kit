@@ -33,7 +33,7 @@ class IdempotencyGuardTest {
         beans.addBean("store", new MemoryIdempotencyStore(nanos::get));
         return new IdempotencyGuard(beans.getBeanProvider(IdempotencyStore.class),
                 new Binder(new MapConfigurationPropertySource())
-                        .bindOrCreate("web-kit.guard.idempotency", IdempotencyProperties.class), "shop");
+                        .bindOrCreate("web-kit.idempotency", IdempotencyProperties.class), "shop");
     }
 
     private Claim claim() {
@@ -60,7 +60,7 @@ class IdempotencyGuardTest {
         Claim second = claim();
 
         guard.save(first, response("first"));
-        assertThat(output).contains("A request took longer than web-kit.guard.idempotency.in-progress-ttl");
+        assertThat(output).contains("A request took longer than web-kit.idempotency.in-progress-ttl");
         guard.release(first);
         assertThatThrownBy(this::claim).isInstanceOf(IdempotencyException.class).hasMessageContaining("409");
 

@@ -11,6 +11,5 @@ spring:
       mode: always
 
 web-kit:
-  guard:
-    idempotency:
-      store: jdbc
+  idempotency:
+    store: jdbc

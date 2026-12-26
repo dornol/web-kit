@@ -9,16 +9,16 @@
 | 순서 | 기능                  | 패키지                         | 켜지는 조건                            |
 | ---- | --------------------- | ------------------------------ | -------------------------------------- |
 | 1    | 에러 알림 훅과 메트릭 | `web`                          | `ErrorReporter` 빈, Micrometer         |
-| 2    | 요청 로깅             | `mvc.logging`, `webflux`       | `web-kit.logging.enabled=true`         |
+| 2    | 요청 로깅             | `mvc.logging`, `webflux`       | `web-kit.request-logging.enabled=true`         |
 | 3    | OpenAPI 에러 문서화   | `web.openapi`                  | springdoc                              |
 | 4    | 중복 요청 방지        | `web.guard`, `mvc.guard`, `webflux` | `@Idempotent`를 붙인 API          |
 | 5    | 외부 호출 실패, 정렬  | `web.internal`                 | 자동                                   |
 | 6    | 백그라운드 에러 알림  | `web.task`                     | `TaskErrorReporter` 빈                 |
 | 7    | 외부 호출 로깅        | `web.logging`                  | `web-kit.client-logging.enabled=true`  |
-| 8    | 중복 요청 DB 저장소   | `web.guard`                    | `web-kit.guard.idempotency.store=jdbc` |
+| 8    | 중복 요청 DB 저장소   | `web.guard`                    | `web-kit.idempotency.store=jdbc` |
 | 9    | HTML 에러 페이지      | `mvc`, `webflux`               | `web-kit.html-errors=true`             |
 | 10   | WebFlux 지원          | `webflux`                      | WebFlux 스타터                         |
-| 11   | 반복되는 알림 묶기    | `web.internal`                 | `web-kit.alerts.interval`              |
+| 11   | 반복되는 알림 묶기    | `web.internal`                 | `web-kit.error-reports.interval`              |
 | 12   | 요청 횟수 제한        | `web.guard`, `mvc.guard`, `webflux` | `@RateLimit`를 붙인 API           |
 
 1번이 요청에 남기는 에러 `code`를 2번이 쓰므로 이 순서로 한다. 단계마다 테스트와 README를 함께 끝낸다.
@@ -67,12 +67,12 @@ POST /orders 409 35ms code=OUT_OF_STOCK
 
 | 설정                             | 기본값         | 설명                            |
 | -------------------------------- | -------------- | ------------------------------- |
-| `web-kit.logging.enabled`        | `false`        | 켜기                            |
-| `web-kit.logging.exclude-paths`  | `/actuator/**` | 남기지 않을 경로                |
-| `web-kit.logging.slow-threshold` | `1s`           | 넘으면 warn. 그 밖에는 info     |
-| `web-kit.logging.include-query`  | `false`        | 쿼리 문자열 포함                |
-| `web-kit.logging.masked-params`  | 없음           | 값을 `***`로 가릴 파라미터 추가 |
-| `web-kit.logging.include-user`   | `false`        | 로그인 사용자 이름 포함         |
+| `web-kit.request-logging.enabled`        | `false`        | 켜기                            |
+| `web-kit.request-logging.exclude-paths`  | `/actuator/**` | 남기지 않을 경로                |
+| `web-kit.request-logging.slow-threshold` | `1s`           | 넘으면 warn. 그 밖에는 info     |
+| `web-kit.request-logging.include-query`  | `false`        | 쿼리 문자열 포함                |
+| `web-kit.request-logging.masked-params`  | 없음           | 값을 `***`로 가릴 파라미터 추가 |
+| `web-kit.request-logging.include-user`   | `false`        | 로그인 사용자 이름 포함         |
 
 - `password`, `token`, `access_token`, `refresh_token`, `id_token`, `secret`, `client_secret`, `api_key`, `apikey`, `code`, `state`는 항상 가린다. `masked-params`는 여기에 더하는 이름이다. 설정을 바꾸다가 기본값이 빠지는 일을 막는다. 이름 전체가 같을 때만 가리고 대소문자는 구분하지 않는다.
 - 필터에서 난 에러는 `/error` 처리가 끝난 뒤에 남긴다. 그래야 최종 status와 `code`가 나온다.
@@ -146,7 +146,7 @@ PaymentResponse pay(@RequestBody PaymentRequest request) { ... }
 - 앱의 인터셉터보다 뒤에서 동작한다. 권한을 검사하는 인터셉터를 건너뛰지 않는다.
 - `@Idempotent`를 쓰는데 저장소가 없으면 기동하지 않는다.
 - 저장 기간은 24시간, 처리 중 상태의 만료는 5분이 기본값이다. 서버가 죽어도 키가 영원히 잠기지 않는다.
-- 저장소는 `IdempotencyStore` 인터페이스다. Redis 구현을 제공한다. DB 구현은 8번에 있다. 메모리 구현은 서버가 한 대인 개발·테스트용이고, `web-kit.guard.idempotency.store=memory`로 직접 골라야만 쓴다.
+- 저장소는 `IdempotencyStore` 인터페이스다. Redis 구현을 제공한다. DB 구현은 8번에 있다. 메모리 구현은 서버가 한 대인 개발·테스트용이고, `web-kit.idempotency.store=memory`로 직접 골라야만 쓴다.
 - 저장소에 연결할 수 없으면 처리하지 않고 503으로 응답한다. 중복 결제보다 실패가 낫다.
 - 응답 본문이 저장소에 남으므로 개인정보에 주의하라고 README에 적는다.
 
@@ -210,7 +210,7 @@ Boot는 webmvc와 webflux가 함께 있으면 서블릿 앱으로 띄운다. 그
 
 ## 11. 반복되는 알림 묶기
 
-DB가 죽으면 모든 요청이 실패하고 알림도 요청 수만큼 간다. `web-kit.alerts.interval`을 정하면 첫 에러는 바로 알리고, 같은 에러는 간격마다 한 번 건수(`count`)와 함께 알린다.
+DB가 죽으면 모든 요청이 실패하고 알림도 요청 수만큼 간다. `web-kit.error-reports.interval`을 정하면 첫 에러는 바로 알리고, 같은 에러는 간격마다 한 번 건수(`count`)와 함께 알린다.
 
 - **같은 에러**: `code`, 근본 예외의 종류, JDK 밖에서 처음 던져진 위치가 같은 것. 경로로 나누면 DB 장애 하나가 API 수만큼 알림이 되고, 예외 종류만 보면 서로 다른 버그가 묻힌다.
 - 에러가 멈춰도 마지막 건수가 전달되도록 타이머로 보낸다. 서버를 끄면 기다리던 건수는 버린다. 로그에는 모두 남는다.

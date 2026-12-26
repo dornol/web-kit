@@ -51,7 +51,7 @@ class WebKitWebFluxAutoConfigurationTest {
         idempotency.run(context -> assertThat(context).hasNotFailed());
         idempotency.withBean(PayController.class).run(context -> assertThat(context).hasFailed()
                 .getFailure().hasMessageContaining("needs a store"));
-        idempotency.withBean(PayController.class).withPropertyValues("web-kit.guard.idempotency.store=memory")
+        idempotency.withBean(PayController.class).withPropertyValues("web-kit.idempotency.store=memory")
                 .run(context -> assertThat(context).hasNotFailed());
     }
 
@@ -68,7 +68,7 @@ class WebKitWebFluxAutoConfigurationTest {
     @Test
     void requestLoggingIsOptIn() {
         runner.run(context -> assertThat(context).doesNotHaveBean(RequestLoggingHandler.class));
-        runner.withPropertyValues("web-kit.logging.enabled=true")
+        runner.withPropertyValues("web-kit.request-logging.enabled=true")
                 .run(context -> assertThat(context).hasSingleBean(RequestLoggingHandler.class)
                         .doesNotHaveBean(UserNameFilter.class));
     }

@@ -28,7 +28,8 @@ import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.server.ResponseStatusException;
 
 @SpringBootTest(webEnvironment = WebEnvironment.RANDOM_PORT, properties = {"web-kit.spa.enabled=true",
-        "web-kit.logging.enabled=true", "spring.web.resources.static-locations=classpath:/nowhere/,classpath:/spa/",
+        "web-kit.request-logging.enabled=true",
+        "spring.web.resources.static-locations=classpath:/nowhere/,classpath:/spa/",
         "spring.web.resources.cache.cachecontrol.max-age=365d"})
 @ExtendWith(OutputCaptureExtension.class)
 class SpaTest {

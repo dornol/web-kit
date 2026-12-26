@@ -67,7 +67,7 @@ public class BusinessException extends RuntimeException {
      *
      * @return the error, never {@code null}
      */
-    public ErrorCode errorCode() {
+    public final ErrorCode errorCode() {
         return errorCode;
     }
 

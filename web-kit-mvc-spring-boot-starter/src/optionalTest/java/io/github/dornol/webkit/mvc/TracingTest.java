@@ -32,7 +32,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 /** Uses real tracing and a real server, so the order of the filters is the real one. */
 @SpringBootTest(webEnvironment = WebEnvironment.RANDOM_PORT,
-        properties = {"web-kit.trace-id.header-name=X-Request-Trace", "web-kit.logging.enabled=true"})
+        properties = {"web-kit.trace-id.header-name=X-Request-Trace", "web-kit.request-logging.enabled=true"})
 @ExtendWith(OutputCaptureExtension.class)
 class TracingTest {
 

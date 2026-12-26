@@ -301,7 +301,7 @@ When a database is down, every request fails, and every one would cause an alert
 
 ```yaml
 web-kit:
-  alerts:
+  error-reports:
     interval: 1m
 ```
 
@@ -341,19 +341,19 @@ TaskErrorReporter slackTaskReporter(SlackClient slack) {
 
 ## Request logging
 
-Set `web-kit.logging.enabled=true` to log one line when a request is finished:
+Set `web-kit.request-logging.enabled=true` to log one line when a request is finished:
 
 ```text
 POST /orders 409 35ms code=OUT_OF_STOCK
 ```
 
-- Requests slower than `web-kit.logging.slow-threshold` are logged as `WARN`, all others as `INFO`.
+- Requests slower than `web-kit.request-logging.slow-threshold` are logged as `WARN`, all others as `INFO`.
 - The line has the final status, also for asynchronous responses, errors from servlet filters and requests rejected by Spring Security.
 - `code` is the one of the error response. The trace id is not repeated, because Spring Boot already prints it in front of each line.
 - The values are also available as key-value pairs (`method`, `path`, `status`, `durationMs`, `code`, `user`) for structured logging.
 - Bodies and headers are never logged.
 
-The query string is off by default. With `web-kit.logging.include-query=true`, the values of `password`, `token`, `access_token`, `refresh_token`, `id_token`, `secret`, `client_secret`, `api_key`, `apikey`, `code` and `state` are replaced by `***`. Only exact names match, ignoring case, so add your own with `web-kit.logging.masked-params`.
+The query string is off by default. With `web-kit.request-logging.include-query=true`, the values of `password`, `token`, `access_token`, `refresh_token`, `id_token`, `secret`, `client_secret`, `api_key`, `apikey`, `code` and `state` are replaced by `***`. Only exact names match, ignoring case, so add your own with `web-kit.request-logging.masked-params`.
 
 Secrets in the path itself, such as `/reset/{token}`, are not masked. Exclude such paths.
 
@@ -500,7 +500,7 @@ spring:
       timeout: 1s
 ```
 
-Without Redis, use the database with `web-kit.guard.idempotency.store=jdbc`. It is tested with PostgreSQL and MySQL. web-kit does not create the table, so add it to your migrations:
+Without Redis, use the database with `web-kit.idempotency.store=jdbc`. It is tested with PostgreSQL and MySQL. web-kit does not create the table, so add it to your migrations:
 
 ```sql
 CREATE TABLE web_kit_idempotency (
@@ -513,7 +513,7 @@ CREATE INDEX web_kit_idempotency_expires_at ON web_kit_idempotency (expires_at);
 
 The application does not start without the table. Expired rows are deleted along the way, up to 500 at a time. The state is stored in transactions of its own, not in the one of your service, so the [limits](#limits) are the same as with Redis. The clocks of the servers have to be roughly in sync.
 
-For development, set `web-kit.guard.idempotency.store=memory`. It only works with a single server. For anything else, provide an `IdempotencyStore` bean. An application that uses `@Idempotent` without a store does not start.
+For development, set `web-kit.idempotency.store=memory`. It only works with a single server. For anything else, provide an `IdempotencyStore` bean. An application that uses `@Idempotent` without a store does not start.
 
 ### Limits
 
@@ -556,7 +556,7 @@ Only a hash of the key is stored. With WebFlux, call it on a thread that may blo
 
 ### Store
 
-With `spring-boot-starter-data-redis`, all servers count together in the Redis of the application. As for [`@Idempotent`](#store), set `spring.application.name` and a short timeout. Without Redis, set `web-kit.guard.rate-limit.store=memory`. Every server then counts for itself, and a restart clears it. For anything else, provide a `RateLimitStore` bean. An application that uses `@RateLimit` without a store does not start.
+With `spring-boot-starter-data-redis`, all servers count together in the Redis of the application. As for [`@Idempotent`](#store), set `spring.application.name` and a short timeout. Without Redis, set `web-kit.rate-limit.store=memory`. Every server then counts for itself, and a restart clears it. For anything else, provide a `RateLimitStore` bean. An application that uses `@RateLimit` without a store does not start.
 
 With `web-kit.enabled=false`, `@RateLimit` has no effect and there is no `RateLimiter` bean.
 
@@ -750,20 +750,20 @@ IDEs that support Spring Boot complete these settings and show their description
 | `web-kit.spa.enabled` | `false` | Answers unknown addresses with `index.html` when a browser opens them |
 | `web-kit.spa.exclude-paths` | `/api/**`, `/actuator/**` | Path patterns that never get `index.html` |
 | `web-kit.trace-id.header-name` | `X-Trace-Id` | Name of the trace id header |
-| `web-kit.alerts.interval` | | Reports repeated errors together, once per interval. Without it, every error is reported |
-| `web-kit.logging.enabled` | `false` | Logs one line per request |
-| `web-kit.logging.exclude-paths` | `/actuator/**` | Path patterns that are not logged |
-| `web-kit.logging.slow-threshold` | `1s` | Slower requests are logged as `WARN` |
-| `web-kit.logging.include-query` | `false` | Logs the query string, with sensitive values masked |
-| `web-kit.logging.masked-params` | | Parameters to mask in addition to the built-in ones |
-| `web-kit.logging.include-user` | `false` | Logs the name of the authenticated user |
+| `web-kit.error-reports.interval` | | Reports repeated errors together, once per interval. Without it, every error is reported |
+| `web-kit.request-logging.enabled` | `false` | Logs one line per request |
+| `web-kit.request-logging.exclude-paths` | `/actuator/**` | Path patterns that are not logged |
+| `web-kit.request-logging.slow-threshold` | `1s` | Slower requests are logged as `WARN` |
+| `web-kit.request-logging.include-query` | `false` | Logs the query string, with sensitive values masked |
+| `web-kit.request-logging.masked-params` | | Parameters to mask in addition to the built-in ones |
+| `web-kit.request-logging.include-user` | `false` | Logs the name of the authenticated user |
 | `web-kit.client-logging.enabled` | `false` | Logs one line per call to another server |
 | `web-kit.client-logging.slow-threshold` | `1s` | Slower calls are logged as `WARN` |
 | `web-kit.client-logging.exclude-hosts` | | Hosts whose calls are not logged |
-| `web-kit.guard.idempotency.store` | `redis` | `redis`, `jdbc`, or `memory` for development |
-| `web-kit.guard.idempotency.ttl` | `24h` | How long responses are kept |
-| `web-kit.guard.idempotency.in-progress-ttl` | `5m` | When a request without a result counts as lost |
-| `web-kit.guard.rate-limit.store` | `redis` | `redis`, or `memory` to count on each server alone |
+| `web-kit.idempotency.store` | `redis` | `redis`, `jdbc`, or `memory` for development |
+| `web-kit.idempotency.ttl` | `24h` | How long responses are kept |
+| `web-kit.idempotency.in-progress-ttl` | `5m` | When a request without a result counts as lost |
+| `web-kit.rate-limit.store` | `redis` | `redis`, or `memory` to count on each server alone |
 
 ## Customizing
 

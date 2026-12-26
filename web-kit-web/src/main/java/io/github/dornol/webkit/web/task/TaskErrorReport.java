@@ -9,8 +9,8 @@ import org.jspecify.annotations.Nullable;
  * @param task the class and the method, such as {@code com.example.OrderJob.cleanUp}
  * @param exception the exception
  * @param traceId the trace id, or {@code null} if there is none on the thread of the task
- * @param count how many errors this report stands for. More than 1 only with {@code web-kit.alerts.interval}; the other
- *     values are those of the last one then
+ * @param count how many errors this report stands for. More than 1 only with
+ *     {@code web-kit.error-reports.interval}; the other values are those of the last one then
  */
 public record TaskErrorReport(String task, Throwable exception, @Nullable String traceId, int count) {
 

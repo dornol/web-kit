@@ -32,9 +32,9 @@ import org.springframework.web.server.WebFilter;
 import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
 
-@SpringBootTest(webEnvironment = WebEnvironment.RANDOM_PORT, properties = {"web-kit.logging.enabled=true",
-        "web-kit.logging.include-query=true", "web-kit.logging.slow-threshold=300ms",
-        "web-kit.logging.exclude-paths=/health/**"})
+@SpringBootTest(webEnvironment = WebEnvironment.RANDOM_PORT, properties = {"web-kit.request-logging.enabled=true",
+        "web-kit.request-logging.include-query=true", "web-kit.request-logging.slow-threshold=300ms",
+        "web-kit.request-logging.exclude-paths=/health/**"})
 @ExtendWith(OutputCaptureExtension.class)
 class RequestLoggingTest {
 

@@ -24,7 +24,7 @@ import org.springframework.boot.test.web.server.LocalServerPort;
 
 /** Uses web-kit like an application does, with all features turned on together. */
 @SpringBootTest(webEnvironment = WebEnvironment.RANDOM_PORT, properties = {"shop.export-duration=1s",
-        "shop.delivery-check-interval=2s", "web-kit.alerts.interval=1s"})
+        "shop.delivery-check-interval=2s", "web-kit.error-reports.interval=1s"})
 @ExtendWith(OutputCaptureExtension.class)
 class ShopApplicationTest {
 

@@ -33,7 +33,7 @@ import org.springframework.web.bind.annotation.RestController;
 import reactor.core.publisher.Mono;
 
 @SpringBootTest(webEnvironment = WebEnvironment.RANDOM_PORT, properties = {
-        "web-kit.guard.rate-limit.store=memory", "web-kit.guard.idempotency.store=memory",
+        "web-kit.rate-limit.store=memory", "web-kit.idempotency.store=memory",
         "server.forward-headers-strategy=framework", "springdoc.api-docs.enabled=true"})
 class RateLimitTest {
 

@@ -34,7 +34,7 @@ public final class AlertThrottle<R> implements AutoCloseable {
     /** Without an interval, every report is passed on. */
     public AlertThrottle(Duration interval, Sender<R> sender) {
         if (interval.isNegative()) {
-            throw new IllegalArgumentException("web-kit.alerts.interval must not be negative");
+            throw new IllegalArgumentException("web-kit.error-reports.interval must not be negative");
         }
         this.intervalMillis = interval.toMillis();
         this.sender = sender;
@@ -48,7 +48,7 @@ public final class AlertThrottle<R> implements AutoCloseable {
 
     /** Not a properties class, because the one for tasks is needed before those can be created. */
     public static Duration interval(Environment environment) {
-        return Binder.get(environment).bind("web-kit.alerts.interval", Duration.class).orElse(Duration.ZERO);
+        return Binder.get(environment).bind("web-kit.error-reports.interval", Duration.class).orElse(Duration.ZERO);
     }
 
     /**

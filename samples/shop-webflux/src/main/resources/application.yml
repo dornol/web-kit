@@ -21,15 +21,14 @@ web-kit:
   spa:
     # static/index.html answers /pages/orders/1 and other addresses that only the frontend knows.
     enabled: true
-  logging:
+  request-logging:
     enabled: true
     include-user: true
   client-logging:
     enabled: true
-  guard:
-    idempotency:
-      # Works with a single server only. For redis and jdbc, see the sample for Spring MVC.
-      store: memory
+  idempotency:
+    # Works with a single server only. For redis and jdbc, see the sample for Spring MVC.
+    store: memory
 
 management:
   endpoints:

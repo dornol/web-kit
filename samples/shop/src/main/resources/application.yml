@@ -18,21 +18,20 @@ spring:
 web-kit:
   # Browsers get templates/error.html, other clients still get JSON.
   html-errors: true
-  alerts:
+  error-reports:
     # The first error at once, the same ones after that once a minute with their number.
     interval: 1m
-  logging:
+  request-logging:
     enabled: true
     include-user: true
   client-logging:
     enabled: true
-  guard:
-    idempotency:
-      # Works with a single server only. See application-redis.yml and application-jdbc.yml.
-      store: memory
-    rate-limit:
-      # Every server counts for itself. See application-redis.yml.
-      store: memory
+  idempotency:
+    # Works with a single server only. See application-redis.yml and application-jdbc.yml.
+    store: memory
+  rate-limit:
+    # Every server counts for itself. See application-redis.yml.
+    store: memory
 
 management:
   endpoints:

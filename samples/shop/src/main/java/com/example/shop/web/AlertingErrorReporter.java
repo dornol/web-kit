@@ -11,7 +11,7 @@ import org.springframework.stereotype.Component;
 /**
  * Stands for a message to Slack or a similar service. Send real ones asynchronously.
  *
- * <p>{@code web-kit.alerts.interval} keeps it from being called for every request while something is down.
+ * <p>{@code web-kit.error-reports.interval} keeps it from being called for every request while something is down.
  */
 @Component
 class AlertingErrorReporter implements ErrorReporter, TaskErrorReporter {

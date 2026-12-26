@@ -54,7 +54,7 @@ class IdempotencyStoreSelectionTest {
 
     @Test
     void usesMemoryOnlyOnRequest() {
-        runner.withPropertyValues("web-kit.guard.idempotency.store=memory")
+        runner.withPropertyValues("web-kit.idempotency.store=memory")
                 .run(context -> assertThat(context).getBean(IdempotencyStore.class)
                         .extracting(IdempotencyStoreSelectionTest::type).isEqualTo("MemoryIdempotencyStore"));
     }
@@ -62,7 +62,7 @@ class IdempotencyStoreSelectionTest {
     @Test
     void usesTheDatabaseOnlyOnRequest() {
         var database = runner.withConfiguration(AutoConfigurations.of(DataSourceAutoConfiguration.class))
-                .withPropertyValues("web-kit.guard.idempotency.store=jdbc", "spring.datasource.name=${random.uuid}");
+                .withPropertyValues("web-kit.idempotency.store=jdbc", "spring.datasource.name=${random.uuid}");
 
         database.run(context -> assertThat(context).hasFailed().getFailure()
                 .hasMessageContaining("needs the table web_kit_idempotency"));
@@ -88,7 +88,7 @@ class IdempotencyStoreSelectionTest {
 
     @Test
     void rejectsUselessDurations() {
-        runner.withPropertyValues("web-kit.guard.idempotency.ttl=0s")
+        runner.withPropertyValues("web-kit.idempotency.ttl=0s")
                 .run(context -> assertThat(context).hasFailed());
     }
 
@@ -157,7 +157,7 @@ class IdempotencyStoreSelectionTest {
     }
 
     @Nested
-    @SpringBootTest(classes = App.class, properties = {"web-kit.guard.idempotency.store=jdbc",
+    @SpringBootTest(classes = App.class, properties = {"web-kit.idempotency.store=jdbc",
             "spring.datasource.name=${random.uuid}"})
     @Import(TableInitializer.class)
     @AutoConfigureMockMvc(addFilters = true)

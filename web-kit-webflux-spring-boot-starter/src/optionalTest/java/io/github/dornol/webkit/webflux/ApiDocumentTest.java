@@ -29,7 +29,7 @@ class ApiDocumentTest {
 
     @Nested
     @SpringBootTest(classes = App.class,
-            properties = {"springdoc.api-docs.enabled=true", "web-kit.guard.idempotency.store=memory"})
+            properties = {"springdoc.api-docs.enabled=true", "web-kit.idempotency.store=memory"})
     @AutoConfigureWebTestClient
     class Open {
 
@@ -48,7 +48,7 @@ class ApiDocumentTest {
     }
 
     @Nested
-    @SpringBootTest(classes = App.class, properties = "web-kit.guard.idempotency.store=memory")
+    @SpringBootTest(classes = App.class, properties = "web-kit.idempotency.store=memory")
     @AutoConfigureWebTestClient
     class ByDefault {
 

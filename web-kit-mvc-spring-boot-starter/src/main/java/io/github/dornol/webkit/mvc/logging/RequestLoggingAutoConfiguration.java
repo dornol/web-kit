@@ -13,12 +13,12 @@ import org.springframework.web.servlet.config.annotation.InterceptorRegistry;
 import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
 
 /**
- * Auto-configuration for request logging. Set {@code web-kit.logging.enabled=true} to turn it on.
+ * Auto-configuration for request logging. Set {@code web-kit.request-logging.enabled=true} to turn it on.
  */
 @AutoConfiguration
 @ConditionalOnWebApplication(type = ConditionalOnWebApplication.Type.SERVLET)
 @ConditionalOnBooleanProperty(name = "web-kit.enabled", matchIfMissing = true)
-@ConditionalOnBooleanProperty(name = "web-kit.logging.enabled")
+@ConditionalOnBooleanProperty(name = "web-kit.request-logging.enabled")
 @EnableConfigurationProperties(RequestLoggingProperties.class)
 public final class RequestLoggingAutoConfiguration {
 
@@ -34,7 +34,7 @@ public final class RequestLoggingAutoConfiguration {
     }
 
     @Configuration(proxyBeanMethods = false)
-    @ConditionalOnBooleanProperty(name = "web-kit.logging.include-user")
+    @ConditionalOnBooleanProperty(name = "web-kit.request-logging.include-user")
     static class UserConfiguration implements WebMvcConfigurer {
 
         @Override

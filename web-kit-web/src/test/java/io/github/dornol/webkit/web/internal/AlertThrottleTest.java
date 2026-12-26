@@ -81,9 +81,10 @@ class AlertThrottleTest {
     @Test
     void readsTheInterval() {
         assertThat(AlertThrottle.interval(new MockEnvironment())).isZero();
-        assertThat(AlertThrottle.interval(new MockEnvironment().withProperty("web-kit.alerts.interval", "1m")))
+        assertThat(AlertThrottle.interval(new MockEnvironment().withProperty("web-kit.error-reports.interval", "1m")))
                 .isEqualTo(Duration.ofMinutes(1));
-        assertThatThrownBy(() -> throttle(Duration.ofSeconds(-1))).hasMessageContaining("web-kit.alerts.interval");
+        assertThatThrownBy(() -> throttle(Duration.ofSeconds(-1)))
+                .hasMessageContaining("web-kit.error-reports.interval");
     }
 
     @Test

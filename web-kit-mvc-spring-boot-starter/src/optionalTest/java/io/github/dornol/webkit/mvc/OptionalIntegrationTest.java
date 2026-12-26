@@ -47,7 +47,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 /** Runs with Jakarta Validation, spring-tx and Spring Security on the classpath. */
-@SpringBootTest(properties = {"web-kit.logging.enabled=true", "web-kit.logging.include-user=true"})
+@SpringBootTest(properties = {"web-kit.request-logging.enabled=true", "web-kit.request-logging.include-user=true"})
 @AutoConfigureMockMvc
 @ExtendWith(OutputCaptureExtension.class)
 class OptionalIntegrationTest {

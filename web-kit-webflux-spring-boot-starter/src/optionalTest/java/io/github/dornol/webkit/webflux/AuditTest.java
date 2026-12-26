@@ -55,8 +55,8 @@ import reactor.core.publisher.Mono;
 
 @SpringBootTest(webEnvironment = WebEnvironment.RANDOM_PORT, classes = AuditTest.App.class, properties = {
         "web-kit.html-errors=true",
-        "web-kit.guard.idempotency.store=memory", "web-kit.guard.rate-limit.store=memory",
-        "web-kit.logging.enabled=true", "server.forward-headers-strategy=framework"})
+        "web-kit.idempotency.store=memory", "web-kit.rate-limit.store=memory",
+        "web-kit.request-logging.enabled=true", "server.forward-headers-strategy=framework"})
 @ExtendWith(OutputCaptureExtension.class)
 class AuditTest {
 

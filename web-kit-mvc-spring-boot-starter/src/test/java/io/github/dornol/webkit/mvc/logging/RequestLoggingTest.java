@@ -41,9 +41,9 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 /** Uses a real server, because MockMvc has neither error dispatches nor asynchronous completion. */
-@SpringBootTest(webEnvironment = WebEnvironment.RANDOM_PORT, properties = {"web-kit.logging.enabled=true",
-        "web-kit.logging.include-query=true", "web-kit.logging.slow-threshold=300ms",
-        "web-kit.logging.exclude-paths=/health/**"})
+@SpringBootTest(webEnvironment = WebEnvironment.RANDOM_PORT, properties = {"web-kit.request-logging.enabled=true",
+        "web-kit.request-logging.include-query=true", "web-kit.request-logging.slow-threshold=300ms",
+        "web-kit.request-logging.exclude-paths=/health/**"})
 @ExtendWith(OutputCaptureExtension.class)
 class RequestLoggingTest {
 
@@ -116,9 +116,9 @@ class RequestLoggingTest {
                 .withConfiguration(AutoConfigurations.of(RequestLoggingAutoConfiguration.class));
 
         runner.run(context -> assertThat(context).doesNotHaveBean("webKitRequestLoggingFilter"));
-        runner.withPropertyValues("web-kit.logging.enabled=true")
+        runner.withPropertyValues("web-kit.request-logging.enabled=true")
                 .run(context -> assertThat(context).hasBean("webKitRequestLoggingFilter"));
-        runner.withPropertyValues("web-kit.logging.enabled=true", "web-kit.enabled=false")
+        runner.withPropertyValues("web-kit.request-logging.enabled=true", "web-kit.enabled=false")
                 .run(context -> assertThat(context).doesNotHaveBean("webKitRequestLoggingFilter"));
     }
 

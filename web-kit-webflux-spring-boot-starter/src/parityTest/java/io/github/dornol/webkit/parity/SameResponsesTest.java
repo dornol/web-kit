@@ -84,8 +84,8 @@ class SameResponsesTest {
 
     private static ConfigurableApplicationContext start(WebApplicationType type) {
         return new SpringApplicationBuilder(App.class).web(type)
-                .properties("server.port=0", "web-kit.guard.idempotency.store=memory",
-                        "web-kit.guard.rate-limit.store=memory").run();
+                .properties("server.port=0", "web-kit.idempotency.store=memory",
+                        "web-kit.rate-limit.store=memory").run();
     }
 
     @AfterAll

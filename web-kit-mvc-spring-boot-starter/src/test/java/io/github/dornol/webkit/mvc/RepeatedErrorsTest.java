@@ -23,7 +23,7 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RestController;
 
-@SpringBootTest(properties = "web-kit.alerts.interval=2s")
+@SpringBootTest(properties = "web-kit.error-reports.interval=2s")
 @AutoConfigureMockMvc
 class RepeatedErrorsTest {
 

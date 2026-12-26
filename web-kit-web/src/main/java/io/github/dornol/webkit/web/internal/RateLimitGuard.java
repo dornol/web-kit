@@ -22,7 +22,7 @@ import org.springframework.web.method.HandlerMethod;
 /** Applies the limits of controller methods with {@link RateLimit}. */
 public final class RateLimitGuard {
 
-    public static final String STORE_PROPERTY = "web-kit.guard.rate-limit.store";
+    public static final String STORE_PROPERTY = "web-kit.rate-limit.store";
 
     private final RateLimiter limiter;
     private final ObjectProvider<RateLimitStore> store;

@@ -29,7 +29,7 @@ class RateLimitStoreSelectionTest {
     void usesRedisUnlessToldOtherwise() {
         runner.run(context -> assertThat(nameOfStore(context.getBean(RateLimitStore.class)))
                 .isEqualTo("RedisRateLimitStore"));
-        runner.withPropertyValues("web-kit.guard.rate-limit.store=memory")
+        runner.withPropertyValues("web-kit.rate-limit.store=memory")
                 .run(context -> assertThat(nameOfStore(context.getBean(RateLimitStore.class)))
                         .isEqualTo("MemoryRateLimitStore"));
         RateLimitStore own = (key, per) -> new RateLimitStore.Usage(1, per);

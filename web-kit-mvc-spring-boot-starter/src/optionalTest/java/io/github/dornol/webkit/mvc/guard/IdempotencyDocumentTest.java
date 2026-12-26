@@ -51,7 +51,7 @@ class IdempotencyDocumentTest {
 
     @Nested
     @SpringBootTest(classes = App.class,
-            properties = {"springdoc.api-docs.enabled=true", "web-kit.guard.idempotency.store=memory"})
+            properties = {"springdoc.api-docs.enabled=true", "web-kit.idempotency.store=memory"})
     @AutoConfigureMockMvc
     class WithErrorsOfWebKit {
 
@@ -111,7 +111,7 @@ class IdempotencyDocumentTest {
 
     @Nested
     @SpringBootTest(classes = {App.class, OwnHandler.class},
-            properties = {"springdoc.api-docs.enabled=true", "web-kit.guard.idempotency.store=memory"})
+            properties = {"springdoc.api-docs.enabled=true", "web-kit.idempotency.store=memory"})
     @AutoConfigureMockMvc
     class WithHandlerOfTheApplication {
 

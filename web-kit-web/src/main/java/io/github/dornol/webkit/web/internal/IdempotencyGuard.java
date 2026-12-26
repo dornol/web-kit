@@ -14,7 +14,7 @@ public final class IdempotencyGuard {
 
     public static final String HEADER = "Idempotency-Key";
     public static final String REPLAYED_HEADER = "Idempotency-Replayed";
-    public static final String STORE_PROPERTY = "web-kit.guard.idempotency.store";
+    public static final String STORE_PROPERTY = "web-kit.idempotency.store";
 
     private static final int MAX_KEY_LENGTH = 255;
 
@@ -92,13 +92,13 @@ public final class IdempotencyGuard {
     public void save(Claim claim, StoredResponse response) {
         try {
             if (!store.getObject().replace(claim.key(), claim.mark(), response.encode(), ttl)) {
-                log.warn("A request took longer than web-kit.guard.idempotency.in-progress-ttl, "
+                log.warn("A request took longer than web-kit.idempotency.in-progress-ttl, "
                         + "so a repeated one may have been processed again");
             }
         }
         catch (RuntimeException ex) {
             log.error("Could not store the response of an idempotent request. A repeated request is rejected until "
-                    + "web-kit.guard.idempotency.in-progress-ttl is over, and processed again after that", ex);
+                    + "web-kit.idempotency.in-progress-ttl is over, and processed again after that", ex);
         }
     }
 
@@ -108,7 +108,7 @@ public final class IdempotencyGuard {
         }
         catch (RuntimeException ex) {
             log.warn("Could not release an idempotency key. Repeated requests are rejected until "
-                    + "web-kit.guard.idempotency.in-progress-ttl is over", ex);
+                    + "web-kit.idempotency.in-progress-ttl is over", ex);
         }
     }
 

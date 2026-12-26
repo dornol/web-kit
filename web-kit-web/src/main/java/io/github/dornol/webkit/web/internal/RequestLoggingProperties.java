@@ -14,7 +14,7 @@ import org.springframework.boot.context.properties.bind.DefaultValue;
  * @param maskedParams query parameters to mask in addition to the built-in ones
  * @param includeUser whether to log the name of the authenticated user
  */
-@ConfigurationProperties("web-kit.logging")
+@ConfigurationProperties("web-kit.request-logging")
 public record RequestLoggingProperties(
         @DefaultValue("/actuator/**") List<String> excludePaths,
         @DefaultValue("1s") Duration slowThreshold,

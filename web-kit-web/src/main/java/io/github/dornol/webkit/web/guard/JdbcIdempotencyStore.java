@@ -50,7 +50,7 @@ final class JdbcIdempotencyStore implements IdempotencyStore {
             jdbc.queryForList("SELECT id, content, expires_at FROM " + TABLE + " WHERE 1 = 0");
         }
         catch (BadSqlGrammarException ex) {
-            throw new IllegalStateException("web-kit.guard.idempotency.store=jdbc needs the table " + TABLE
+            throw new IllegalStateException("web-kit.idempotency.store=jdbc needs the table " + TABLE
                     + " with the columns id, content and expires_at. The README of web-kit has the statement", ex);
         }
     }

@@ -3,7 +3,7 @@
     {
       "name": "web-kit.enabled",
       "type": "java.lang.Boolean",
-      "description": "Whether to enable web-kit error handling.",
+      "description": "Whether to enable web-kit. Turning it off also disables @Idempotent, @RateLimit, @Audited and the other features.",
       "defaultValue": true
     },
     {
@@ -34,18 +34,18 @@
       "defaultValue": "X-Trace-Id"
     },
     {
-      "name": "web-kit.alerts.interval",
+      "name": "web-kit.error-reports.interval",
       "type": "java.time.Duration",
       "description": "How long repetitions of an error are collected before they are reported together. By default, every error is reported."
     },
     {
-      "name": "web-kit.logging.enabled",
+      "name": "web-kit.request-logging.enabled",
       "type": "java.lang.Boolean",
       "description": "Whether to log one line per request.",
       "defaultValue": false
     },
     {
-      "name": "web-kit.logging.exclude-paths",
+      "name": "web-kit.request-logging.exclude-paths",
       "type": "java.util.List<java.lang.String>",
       "description": "Path patterns that are not logged.",
       "defaultValue": [
@@ -53,24 +53,24 @@
       ]
     },
     {
-      "name": "web-kit.logging.slow-threshold",
+      "name": "web-kit.request-logging.slow-threshold",
       "type": "java.time.Duration",
       "description": "Requests that take longer are logged as warnings.",
       "defaultValue": "1s"
     },
     {
-      "name": "web-kit.logging.include-query",
+      "name": "web-kit.request-logging.include-query",
       "type": "java.lang.Boolean",
       "description": "Whether to log the query string, with sensitive values masked.",
       "defaultValue": false
     },
     {
-      "name": "web-kit.logging.masked-params",
+      "name": "web-kit.request-logging.masked-params",
       "type": "java.util.List<java.lang.String>",
       "description": "Query parameters to mask in addition to the built-in ones."
     },
     {
-      "name": "web-kit.logging.include-user",
+      "name": "web-kit.request-logging.include-user",
       "type": "java.lang.Boolean",
       "description": "Whether to log the name of the authenticated user.",
       "defaultValue": false
@@ -93,25 +93,25 @@
       "description": "Hosts whose calls are not logged."
     },
     {
-      "name": "web-kit.guard.idempotency.store",
+      "name": "web-kit.idempotency.store",
       "type": "java.lang.String",
       "description": "Where responses are kept: \"redis\", \"jdbc\" for a database with the table web_kit_idempotency, or \"memory\" for development with a single server.",
       "defaultValue": "redis"
     },
     {
-      "name": "web-kit.guard.idempotency.ttl",
+      "name": "web-kit.idempotency.ttl",
       "type": "java.time.Duration",
       "description": "How long responses are kept.",
       "defaultValue": "24h"
     },
     {
-      "name": "web-kit.guard.idempotency.in-progress-ttl",
+      "name": "web-kit.idempotency.in-progress-ttl",
       "type": "java.time.Duration",
       "description": "After which time a request without a result counts as lost and may be repeated.",
       "defaultValue": "5m"
     },
     {
-      "name": "web-kit.guard.rate-limit.store",
+      "name": "web-kit.rate-limit.store",
       "type": "java.lang.String",
       "description": "Where requests are counted: \"redis\", or \"memory\" to count on each server alone.",
       "defaultValue": "redis"
@@ -119,7 +119,7 @@
   ],
   "hints": [
     {
-      "name": "web-kit.guard.idempotency.store",
+      "name": "web-kit.idempotency.store",
       "values": [
         {
           "value": "redis",
@@ -136,7 +136,7 @@
       ]
     },
     {
-      "name": "web-kit.guard.rate-limit.store",
+      "name": "web-kit.rate-limit.store",
       "values": [
         {
           "value": "redis",

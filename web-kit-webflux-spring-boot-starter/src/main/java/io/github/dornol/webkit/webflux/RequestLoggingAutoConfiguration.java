@@ -9,12 +9,12 @@ import org.springframework.boot.context.properties.EnableConfigurationProperties
 import org.springframework.context.annotation.Bean;
 
 /**
- * Auto-configuration for request logging. Set {@code web-kit.logging.enabled=true} to turn it on.
+ * Auto-configuration for request logging. Set {@code web-kit.request-logging.enabled=true} to turn it on.
  */
 @AutoConfiguration
 @ConditionalOnWebApplication(type = ConditionalOnWebApplication.Type.REACTIVE)
 @ConditionalOnBooleanProperty(name = "web-kit.enabled", matchIfMissing = true)
-@ConditionalOnBooleanProperty(name = "web-kit.logging.enabled")
+@ConditionalOnBooleanProperty(name = "web-kit.request-logging.enabled")
 @EnableConfigurationProperties(RequestLoggingProperties.class)
 public final class RequestLoggingAutoConfiguration {
 
@@ -27,7 +27,7 @@ public final class RequestLoggingAutoConfiguration {
     }
 
     @Bean
-    @ConditionalOnBooleanProperty(name = "web-kit.logging.include-user")
+    @ConditionalOnBooleanProperty(name = "web-kit.request-logging.include-user")
     UserNameFilter webKitUserNameFilter() {
         return new UserNameFilter(Exchanges.USER_ATTRIBUTE);
     }

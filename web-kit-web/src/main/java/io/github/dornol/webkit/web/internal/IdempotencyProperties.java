@@ -10,7 +10,7 @@ import org.springframework.boot.context.properties.bind.DefaultValue;
  * @param ttl how long responses are kept
  * @param inProgressTtl after which time a request without a result counts as lost and may be repeated
  */
-@ConfigurationProperties("web-kit.guard.idempotency")
+@ConfigurationProperties("web-kit.idempotency")
 public record IdempotencyProperties(@DefaultValue("24h") Duration ttl, @DefaultValue("5m") Duration inProgressTtl) {
 
     public IdempotencyProperties {
