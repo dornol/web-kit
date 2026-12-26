@@ -89,6 +89,35 @@ throw new BusinessException(AccountError.INSUFFICIENT_BALANCE);
 
 `message()` is always sent to the client, even for `INTERNAL`, so keep internal details out of it. Pass them as the `cause`; it is logged for 5xx errors.
 
+### Several enums
+
+Use as many enums as you like, for example one per domain. There is nothing to register. Only `code()` has to be unique across them: responses, translations and metrics use it without the name of the enum. Names such as `ORDER_NOT_FOUND` instead of `NOT_FOUND` avoid clashes.
+
+web-kit does not check this. One test in the application does, and finds new enums by itself:
+
+```java
+class ErrorCodesTest {
+
+    @Test
+    void codesAreUnique() throws Exception {
+        var scanner = new ClassPathScanningCandidateComponentProvider(false);
+        scanner.addIncludeFilter(new AssignableTypeFilter(ErrorCode.class));
+
+        List<String> codes = new ArrayList<>();
+        for (var candidate : scanner.findCandidateComponents("com.example.shop")) { // your base package
+            Class<?> type = Class.forName(candidate.getBeanClassName());
+            if (type.isEnum()) {
+                for (Object constant : type.getEnumConstants()) {
+                    codes.add(((ErrorCode) constant).code());
+                }
+            }
+        }
+
+        assertThat(codes).isNotEmpty().doesNotHaveDuplicates();
+    }
+}
+```
+
 ### Arguments and data
 
 ```java
