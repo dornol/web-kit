@@ -3,6 +3,7 @@ package com.example.shop.web;
 import com.example.shop.domain.Order;
 import com.example.shop.domain.OrderError;
 import com.example.shop.domain.OrderService;
+import io.github.dornol.webkit.web.audit.Audited;
 import io.github.dornol.webkit.web.guard.Idempotent;
 import io.github.dornol.webkit.web.openapi.ApiErrors;
 import jakarta.validation.Valid;
@@ -51,6 +52,7 @@ class OrderController {
 
     /** The payment is finished and its receipt kept even if the client goes away in between. */
     @Idempotent
+    @Audited("order.pay")
     @ApiErrors(type = OrderError.class, codes = {"ORDER_NOT_FOUND", "NOT_YOUR_ORDER", "ALREADY_PAID"})
     @PostMapping("/payments")
     Mono<Order> pay(@Valid @RequestBody Mono<PaymentRequest> body, Principal user) {

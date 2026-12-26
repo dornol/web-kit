@@ -29,6 +29,6 @@ public final class RequestLoggingAutoConfiguration {
     @Bean
     @ConditionalOnBooleanProperty(name = "web-kit.logging.include-user")
     UserNameFilter webKitUserNameFilter() {
-        return new UserNameFilter();
+        return new UserNameFilter(Exchanges.USER_ATTRIBUTE);
     }
 }

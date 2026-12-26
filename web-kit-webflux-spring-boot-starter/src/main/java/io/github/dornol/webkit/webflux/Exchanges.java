@@ -1,5 +1,6 @@
 package io.github.dornol.webkit.webflux;
 
+import java.net.InetSocketAddress;
 import java.util.Locale;
 import java.util.function.Supplier;
 import org.jspecify.annotations.Nullable;
@@ -25,6 +26,15 @@ final class Exchanges {
 
     static String path(ServerWebExchange exchange) {
         return exchange.getRequest().getPath().value();
+    }
+
+    /** An address from a proxy header has not been resolved. */
+    static @Nullable String address(ServerWebExchange exchange) {
+        InetSocketAddress remote = exchange.getRequest().getRemoteAddress();
+        if (remote == null) {
+            return null;
+        }
+        return remote.getAddress() != null ? remote.getAddress().getHostAddress() : remote.getHostString();
     }
 
     /** WebFlux has no locale per thread, but the texts of web-kit are for the one of {@code LocaleContextHolder}. */

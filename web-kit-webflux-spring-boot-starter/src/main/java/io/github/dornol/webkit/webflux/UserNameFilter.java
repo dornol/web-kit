@@ -6,8 +6,14 @@ import org.springframework.web.server.WebFilter;
 import org.springframework.web.server.WebFilterChain;
 import reactor.core.publisher.Mono;
 
-/** Keeps the user name for the log line, which is written outside Spring Security. */
+/** Keeps the user name for what is written outside Spring Security, such as the log line. */
 final class UserNameFilter implements WebFilter, Ordered {
+
+    private final String attribute;
+
+    UserNameFilter(String attribute) {
+        this.attribute = attribute;
+    }
 
     @Override
     public int getOrder() {
@@ -17,7 +23,7 @@ final class UserNameFilter implements WebFilter, Ordered {
     @Override
     public Mono<Void> filter(ServerWebExchange exchange, WebFilterChain chain) {
         return exchange.getPrincipal()
-                .doOnNext(user -> exchange.getAttributes().put(Exchanges.USER_ATTRIBUTE, user.getName()))
+                .doOnNext(user -> exchange.getAttributes().put(attribute, user.getName()))
                 .then(Mono.defer(() -> chain.filter(exchange)));
     }
 }

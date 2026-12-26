@@ -538,6 +538,35 @@ With `spring-boot-starter-data-redis`, all servers count together in the Redis o
 
 With `web-kit.enabled=false`, `@RateLimit` has no effect and there is no `RateLimiter` bean.
 
+## Audit records
+
+`@Audited` records who called a controller method and how it ended, for example for actions of administrators:
+
+```java
+@Audited("order.cancel")
+@PostMapping("/orders/{id}/cancel")
+void cancel(@PathVariable long id) { ... }
+```
+
+Where the records go is up to the application. Register an `AuditWriter` bean; without one, an application with `@Audited` does not start:
+
+```java
+@Bean
+AuditWriter auditWriter(JdbcClient jdbc) {
+    return entry -> jdbc.sql("INSERT INTO audit (at, action, username, address, path, status) VALUES (?, ?, ?, ?, ?, ?)")
+            .params(Timestamp.from(entry.time()), entry.action(), entry.user(), entry.address(), entry.path(), entry.status())
+            .update();
+}
+```
+
+- A record has the time, action, user, IP address, method, path, path variables, status, `code` of an error and trace id. `succeeded()` tells whether the request went through.
+- Failed requests are recorded too, including those that `@PreAuthorize`, validation or `@RateLimit` rejects. Requests that the rules of the security filter chain reject are not, because they never reach a controller.
+- The query string and the body are left out, because they may contain secrets. An id in the body is therefore not in the record. Use paths such as `/orders/{id}/payment` if you need it.
+- The record is written after the request, outside its transaction. If the writer throws, the record is logged as `ERROR` and the response stays as it is. If a change must never exist without its record, write that record in the transaction of your service instead.
+- A response that `@Idempotent` repeats has no second record.
+- Behind a proxy, set `server.forward-headers-strategy`. Otherwise the address is the one of the proxy.
+- With WebFlux, the writer runs on a separate thread and may block. The status is `null` if the client went away before the response.
+
 ## Single-page applications
 
 If the build output of React, Vue or a similar framework is in `src/main/resources/static`, addresses such as `/orders/1` exist only in the browser, and a reload is answered with 404. Set `web-kit.spa.enabled=true` to answer them with `index.html`:
@@ -577,7 +606,7 @@ web-kit answers rejected calls with 503 `SERVICE_UNAVAILABLE`. An `ErrorReporter
 
 `web-kit-webflux-spring-boot-starter` has the same features, settings and error responses. The same mistake gets the same JSON as with Spring MVC, except for lists that depend on the framework, such as the media types in the `Accept` header of a 415.
 
-`ErrorReporter`, `@ApiErrors`, `@Idempotent` and the other classes for applications are the same ones. Only the classes for Spring Security are in the package `io.github.dornol.webkit.webflux`, and are connected like this:
+`ErrorReporter`, `@ApiErrors`, `@Idempotent`, `@Audited` and the other classes for applications are the same ones. Only the classes for Spring Security are in the package `io.github.dornol.webkit.webflux`, and are connected like this:
 
 ```java
 @Bean

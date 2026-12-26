@@ -67,3 +67,8 @@ tasks.withType<Test>().configureEach {
 tasks.check {
     dependsOn(testing.suites.named("optionalTest"))
 }
+
+// 앱이 쓰는 클래스가 아니다.
+tasks.javadoc {
+    exclude("**/internal/**")
+}

@@ -193,4 +193,17 @@ class ShopApplicationTest {
                     .allMatch(line -> line.matches("import (java\\.|io\\.github\\.dornol\\.webkit\\.core\\.).*")));
         }
     }
+
+    @Test
+    void paymentsAreAudited(CapturedOutput output) throws Exception {
+        int id = JsonPath.read(order("pen", 1).body(), "$.id");
+        pay(id, UUID.randomUUID().toString());
+        pay(id, UUID.randomUUID().toString());
+
+        String expected = "AUDIT order.pay by kim from 127.0.0.1: /payments ";
+        for (int i = 0; i < 50 && !output.getAll().contains(expected + "409"); i++) {
+            Thread.sleep(100);
+        }
+        assertThat(output).contains(expected + "200, code=null", expected + "409, code=ALREADY_PAID");
+    }
 }

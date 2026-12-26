@@ -18,5 +18,6 @@ The orders and payments of [`shop`](../shop), with WebFlux and `WebClient`. It o
 | `web/SecurityConfiguration` | 401 and 403 responses |
 | `web/DeliveryClient` | 502 when another server is down, and logged calls |
 | `web/AlertingErrorReporter` | Alerts for 5xx, which must not block here |
+| `web/LoggingAuditWriter` | Records of `@Audited` methods |
 | `static/`, `web-kit.spa.enabled` | A single-page application whose addresses survive a reload |
 | `application.yml` | `spring.reactor.context-propagation`, for the trace id in the log |

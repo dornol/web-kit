@@ -2,9 +2,7 @@ package io.github.dornol.webkit.webflux;
 
 import io.github.dornol.webkit.web.guard.RateLimit;
 import io.github.dornol.webkit.web.internal.RateLimitGuard;
-import java.net.InetSocketAddress;
 import java.util.Optional;
-import org.jspecify.annotations.Nullable;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.core.Ordered;
 import org.springframework.web.method.HandlerMethod;
@@ -44,7 +42,7 @@ final class RateLimitedHandlerAdapter implements HandlerAdapter, Ordered {
 
     @Override
     public Mono<HandlerResult> handle(ServerWebExchange exchange, Object handler) {
-        String address = address(exchange.getRequest().getRemoteAddress());
+        String address = Exchanges.address(exchange);
         return exchange.getPrincipal().map(user -> Optional.of(user.getName())).defaultIfEmpty(Optional.empty())
                 // The store blocks, so keep it away from the threads that serve the requests.
                 .flatMap(user -> Mono.fromRunnable(
@@ -52,13 +50,5 @@ final class RateLimitedHandlerAdapter implements HandlerAdapter, Ordered {
                         .subscribeOn(Schedulers.boundedElastic()))
                 .then(Mono.defer(() -> idempotent.supports(handler)
                         ? idempotent.handle(exchange, handler) : delegate.getObject().handle(exchange, handler)));
-    }
-
-    /** An address from a proxy header has not been resolved. */
-    private static @Nullable String address(@Nullable InetSocketAddress remote) {
-        if (remote == null) {
-            return null;
-        }
-        return remote.getAddress() != null ? remote.getAddress().getHostAddress() : remote.getHostString();
     }
 }

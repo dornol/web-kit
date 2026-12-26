@@ -3,6 +3,7 @@ package com.example.shop.web;
 import com.example.shop.domain.Order;
 import com.example.shop.domain.OrderError;
 import com.example.shop.domain.OrderService;
+import io.github.dornol.webkit.web.audit.Audited;
 import io.github.dornol.webkit.web.guard.Idempotent;
 import io.github.dornol.webkit.web.guard.RateLimit;
 import io.github.dornol.webkit.web.openapi.ApiErrors;
@@ -53,6 +54,7 @@ class OrderController {
 
     /** Sending it again with the same Idempotency-Key returns the first receipt instead of ALREADY_PAID. */
     @Idempotent
+    @Audited("order.pay")
     @ApiErrors(type = OrderError.class, codes = {"ORDER_NOT_FOUND", "NOT_YOUR_ORDER", "ALREADY_PAID"})
     @PostMapping("/payments")
     Order pay(@Valid @RequestBody PaymentRequest request, Principal user) {
@@ -68,6 +70,7 @@ class OrderController {
     }
 
     /** Only for admins, see {@link SecurityConfiguration}. A second export at the same time gets 503. */
+    @Audited("order.export")
     @GetMapping(path = "/orders/export", produces = "text/csv")
     String export() throws InterruptedException {
         return exporter.export();
