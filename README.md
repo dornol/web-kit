@@ -40,9 +40,10 @@ implementation("io.github.dornol:web-kit-webflux-spring-boot-starter")
 | `web-kit-core` | Domain code | None |
 | `web-kit-mvc-spring-boot-starter` | The Spring MVC application | `web-kit-web`, `spring-boot-starter-webmvc` |
 | `web-kit-webflux-spring-boot-starter` | The WebFlux application | `web-kit-web`, `spring-boot-starter-webflux` |
+| `web-kit-test` | Tests, optional. See [Testing](#testing) | `web-kit-web`, `spring-boot-starter-test` |
 | `web-kit-web` | Nowhere. The starters bring it | `web-kit-core`, `spring-boot-starter`, JSpecify |
 
-Use only one of the starters. With both, Spring Boot starts a Spring MVC application. The starter configures itself. Validation, `spring-tx` and Spring Security are optional and are picked up when present.
+Use only one of the two starters for the application. With both, Spring Boot starts a Spring MVC application. The starter configures itself. Validation, `spring-tx` and Spring Security are optional and are picked up when present.
 
 ## Quick start
 
@@ -93,30 +94,7 @@ throw new BusinessException(AccountError.INSUFFICIENT_BALANCE);
 
 Use as many enums as you like, for example one per domain. There is nothing to register. Only `code()` has to be unique across them: responses, translations and metrics use it without the name of the enum. Names such as `ORDER_NOT_FOUND` instead of `NOT_FOUND` avoid clashes.
 
-web-kit does not check this. One test in the application does, and finds new enums by itself:
-
-```java
-class ErrorCodesTest {
-
-    @Test
-    void codesAreUnique() throws Exception {
-        var scanner = new ClassPathScanningCandidateComponentProvider(false);
-        scanner.addIncludeFilter(new AssignableTypeFilter(ErrorCode.class));
-
-        List<String> codes = new ArrayList<>();
-        for (var candidate : scanner.findCandidateComponents("com.example.shop")) { // your base package
-            Class<?> type = Class.forName(candidate.getBeanClassName());
-            if (type.isEnum()) {
-                for (Object constant : type.getEnumConstants()) {
-                    codes.add(((ErrorCode) constant).code());
-                }
-            }
-        }
-
-        assertThat(codes).isNotEmpty().doesNotHaveDuplicates();
-    }
-}
-```
+web-kit does not check this while the application runs. [One test](#testing) does.
 
 ### Arguments and data
 
@@ -412,19 +390,7 @@ OrderResponse order(@Valid @RequestBody OrderRequest request) { ... }
 
 Without `codes`, all codes of the enum are listed. Repeat the annotation for several enums. A code that does not exist makes `/v3/api-docs` fail, and the log names it. web-kit does not add its automatic errors to a response that you describe with `@ApiResponse`.
 
-`codes` has the values of `ErrorCode.code()` as strings, which the compiler does not check. One test that creates the document finds typos in all controllers. It needs `spring-boot-starter-webmvc-test`:
-
-```java
-@SpringBootTest(properties = "springdoc.api-docs.enabled=true")
-@AutoConfigureMockMvc(addFilters = false)
-class ApiDocsTest {
-
-    @Test
-    void apiErrorsHaveNoTypos(@Autowired MockMvc mvc) throws Exception {
-        mvc.perform(get("/v3/api-docs")).andExpect(status().isOk());
-    }
-}
-```
+`codes` has the values of `ErrorCode.code()` as strings, which the compiler does not check. [One test](#testing) finds typos in all controllers.
 
 ## Idempotent requests
 
@@ -646,6 +612,48 @@ web-kit.error.INSUFFICIENT_BALANCE=잔액이 부족합니다
 - Set `spring.messages.fallback-to-system-locale=false`. By default, Spring Boot answers a language without its own file in the language of the server: on a Korean server, an English request would get the text of `messages_ko.properties`.
 - Requests without `Accept-Language` get the default language of the server. Set `spring.web.locale` to choose it.
 
+## Testing
+
+`web-kit-test` finds mistakes that the compiler does not see, and shortens tests of error responses:
+
+```kotlin
+testImplementation("io.github.dornol:web-kit-test")
+```
+
+```java
+class ErrorCodesTest {
+
+    @Test
+    void codesAreUnique() {
+        ErrorCodeAssertions.assertCodesAreUnique("com.example.shop");
+    }
+
+    @Test
+    void apiErrorsHaveNoTypos() {
+        ErrorCodeAssertions.assertApiErrorsExist("com.example.shop");
+    }
+}
+```
+
+Both look through the package and those below it, so they find new enums and controllers by themselves. They do not start the application.
+
+For responses there are checks of the status, the `code` and the content type:
+
+```java
+// MockMvc
+mvc.perform(get("/orders/999")).andExpect(ProblemResultMatchers.problem(OrderError.ORDER_NOT_FOUND));
+mvc.perform(post("/orders")...).andExpect(ProblemResultMatchers.validationFailed("product", "quantity"));
+
+// WebTestClient
+client.get().uri("/orders/999").exchange()
+        .expectBody().consumeWith(ProblemExpectations.problem(OrderError.ORDER_NOT_FOUND));
+
+// any other client, without the content type
+ProblemAssertions.assertProblem(OrderError.ORDER_NOT_FOUND, response.statusCode(), response.body());
+```
+
+For errors of web-kit itself, pass the status and the code: `problem(401, "UNAUTHORIZED")`. MockMvc does not perform error dispatches, so test errors from servlet filters with a real server.
+
 ## Configuration
 
 IDEs that support Spring Boot complete these settings and show their descriptions.
@@ -686,7 +694,7 @@ IDEs that support Spring Boot complete these settings and show their description
 ./gradlew :samples:shop-webflux:bootRun    # run the one for WebFlux
 ```
 
-`docs/PLAN.md` and `docs/PLAN-2.md` describe the design (in Korean).
+`docs/PLAN.md`, `docs/PLAN-2.md` and `docs/PLAN-3.md` describe the design (in Korean).
 
 ## License
 

@@ -9,13 +9,13 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.test.web.servlet.MockMvc;
 
-/** The compiler does not check the codes in {@code @ApiErrors}, but creating the document does. */
+/** The document is only created when somebody asks for it, so do that once. */
 @SpringBootTest(properties = "springdoc.api-docs.enabled=true")
 @AutoConfigureMockMvc(addFilters = false)
 class ApiDocsTest {
 
     @Test
-    void apiErrorsHaveNoTypos(@Autowired MockMvc mvc) throws Exception {
+    void documentCanBeCreated(@Autowired MockMvc mvc) throws Exception {
         mvc.perform(get("/v3/api-docs")).andExpect(status().isOk());
     }
 }

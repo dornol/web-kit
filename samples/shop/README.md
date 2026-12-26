@@ -20,8 +20,7 @@ Orders and payments with the features of web-kit turned on together, for Spring 
 | `web/SecurityConfiguration` | 401 and 403 responses |
 | `web/DeliveryClient` | 502 when another server is down, logged calls, a failing `@Scheduled` method |
 | `web/AlertingErrorReporter` | Alerts for 5xx and failed tasks, with repeated ones combined |
-| `ApiDocsTest` | Finding typos in `@ApiErrors` |
-| `ErrorCodesTest` | Finding codes that two enums share |
+| `ErrorCodesTest` | Finding typos in `@ApiErrors` and codes that two enums share |
 | `application*.yml`, `messages*.properties` | Settings and translations |
 
 Repeated payments are recognised, and requests for coupons counted, in memory, which only works with one server. To use Redis for both, or PostgreSQL for the payments:

@@ -48,7 +48,7 @@ public final class Problems {
         return body;
     }
 
-    private static HttpStatus status(ErrorType type) {
+    public static HttpStatus status(ErrorType type) {
         return switch (type) {
             case INVALID -> HttpStatus.BAD_REQUEST;
             case UNAUTHENTICATED -> HttpStatus.UNAUTHORIZED;

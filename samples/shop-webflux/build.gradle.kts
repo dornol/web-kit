@@ -18,6 +18,7 @@ dependencies {
     implementation("org.springframework.boot:spring-boot-starter-webclient")
     implementation("org.springdoc:springdoc-openapi-starter-webflux-ui:$testSpringdocVersion")
 
+    testImplementation(project(":web-kit-test"))
     testImplementation("org.springframework.boot:spring-boot-starter-test")
     testRuntimeOnly("org.junit.platform:junit-platform-launcher")
 }

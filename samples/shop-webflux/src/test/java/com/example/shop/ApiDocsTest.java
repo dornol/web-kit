@@ -13,7 +13,7 @@ import org.springframework.boot.test.context.SpringBootTest.WebEnvironment;
 import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.test.context.ActiveProfiles;
 
-/** The compiler does not check the codes in {@code @ApiErrors}, but creating the document does. */
+/** The document is only created when somebody asks for it, so do that once. */
 @SpringBootTest(webEnvironment = WebEnvironment.RANDOM_PORT)
 @ActiveProfiles("local")
 class ApiDocsTest {
@@ -28,7 +28,7 @@ class ApiDocsTest {
     }
 
     @Test
-    void apiErrorsHaveNoTypos() throws Exception {
+    void documentCanBeCreated() throws Exception {
         HttpResponse<String> document = get("/v3/api-docs");
         assertThat(document.statusCode()).isEqualTo(200);
         assertThat(document.body()).contains("ALREADY_PAID", "Idempotency-Key");

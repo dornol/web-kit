@@ -1,32 +1,20 @@
 package com.example.shop;
 
-import static org.assertj.core.api.Assertions.assertThat;
+import static io.github.dornol.webkit.test.ErrorCodeAssertions.assertApiErrorsExist;
+import static io.github.dornol.webkit.test.ErrorCodeAssertions.assertCodesAreUnique;
 
-import io.github.dornol.webkit.core.ErrorCode;
-import java.util.ArrayList;
-import java.util.List;
 import org.junit.jupiter.api.Test;
-import org.springframework.context.annotation.ClassPathScanningCandidateComponentProvider;
-import org.springframework.core.type.filter.AssignableTypeFilter;
 
-/** Clients see the code without its enum, so two enums must not share one. New enums are found by themselves. */
+/** Mistakes with error codes that the compiler does not see. */
 class ErrorCodesTest {
 
     @Test
-    void codesAreUnique() throws Exception {
-        var scanner = new ClassPathScanningCandidateComponentProvider(false);
-        scanner.addIncludeFilter(new AssignableTypeFilter(ErrorCode.class));
+    void codesAreUnique() {
+        assertCodesAreUnique("com.example.shop");
+    }
 
-        List<String> codes = new ArrayList<>();
-        for (var candidate : scanner.findCandidateComponents("com.example.shop")) {
-            Class<?> type = Class.forName(candidate.getBeanClassName());
-            if (type.isEnum()) {
-                for (Object constant : type.getEnumConstants()) {
-                    codes.add(((ErrorCode) constant).code());
-                }
-            }
-        }
-
-        assertThat(codes).isNotEmpty().doesNotHaveDuplicates();
+    @Test
+    void apiErrorsHaveNoTypos() {
+        assertApiErrorsExist("com.example.shop");
     }
 }
