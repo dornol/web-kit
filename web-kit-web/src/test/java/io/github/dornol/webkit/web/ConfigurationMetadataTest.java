@@ -4,10 +4,15 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import com.jayway.jsonpath.JsonPath;
 import java.io.IOException;
+import java.io.InputStream;
 import java.io.UncheckedIOException;
 import java.lang.reflect.RecordComponent;
+import java.net.URL;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 import java.util.TreeMap;
@@ -24,7 +29,8 @@ import org.springframework.util.ClassUtils;
 /** IDEs complete the settings from a file that is written by hand, so nothing may be missing in it. */
 class ConfigurationMetadataTest {
 
-    private static final Path FILE = Path.of("src/main/resources/META-INF/spring-configuration-metadata.json");
+    private static final Path FILE =
+            Path.of("src/main/resources/META-INF/additional-spring-configuration-metadata.json");
 
     private final String metadata = read(FILE);
 
@@ -95,5 +101,19 @@ class ConfigurationMetadataTest {
         assertThat(properties()).containsKeys(hints.toArray(String[]::new));
         assertThat(hints).containsExactlyInAnyOrderElementsOf(
                 properties().keySet().stream().filter(name -> name.endsWith(".store")).toList());
+    }
+
+    /** The build renames the file, because IDEs read this name in a jar and the other one in the sources. */
+    @Test
+    void hasTheNameForLibrariesAfterTheBuild() throws IOException {
+        // Spring Boot has files with the same name.
+        List<String> found = new ArrayList<>();
+        for (URL file : Collections.list(getClass().getClassLoader()
+                .getResources("META-INF/spring-configuration-metadata.json"))) {
+            try (InputStream content = file.openStream()) {
+                found.add(new String(content.readAllBytes(), StandardCharsets.UTF_8));
+            }
+        }
+        assertThat(found).contains(metadata);
     }
 }

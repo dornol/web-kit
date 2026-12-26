@@ -46,6 +46,11 @@ tasks.withType<JavaCompile>().configureEach {
     options.compilerArgs.add("-parameters")
 }
 
+// IntelliJ는 소스로 연결한 모듈(includeBuild)에서 additional- 파일만 읽고, jar에서는 접두사 없는 파일만 읽는다.
+tasks.processResources {
+    rename("additional-(spring-configuration-metadata.json)", "$1")
+}
+
 // 앱이 쓰는 클래스가 아니다.
 tasks.javadoc {
     exclude("**/internal/**")
