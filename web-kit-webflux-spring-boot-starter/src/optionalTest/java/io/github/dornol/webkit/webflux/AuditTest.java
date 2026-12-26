@@ -154,6 +154,11 @@ class AuditTest {
     void failedRecordIsInTheLogAndTheUserOnlyThere(CapturedOutput output) throws Exception {
         assertThat(send("GET", "/broken/a", "kim")).isEqualTo(200);
         assertThat(onlyRecord().action()).isEqualTo("broken");
+        // Both lines are written after the record, in no fixed order.
+        for (int i = 0; i < 50 && !(output.getAll().contains("AuditWriter ")
+                && output.getAll().contains("GET /broken/a 200")); i++) {
+            Thread.sleep(100);
+        }
         assertThat(output.getAll().lines().filter(line -> line.contains("AuditWriter ")))
                 .singleElement().asString().contains("ERROR", "action=broken", "user=kim", "name=a");
         assertThat(output.getAll().lines().filter(line -> line.contains("RequestLog ")))
