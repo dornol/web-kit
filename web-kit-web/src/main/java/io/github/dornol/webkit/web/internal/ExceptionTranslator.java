@@ -1,9 +1,13 @@
 package io.github.dornol.webkit.web.internal;
 
 import io.github.dornol.webkit.core.BusinessException;
+import io.github.dornol.webkit.core.ErrorCode;
+import io.github.dornol.webkit.web.ErrorCodeMapper;
 import java.util.List;
 import org.apache.commons.logging.Log;
+import org.apache.commons.logging.LogFactory;
 import org.jspecify.annotations.Nullable;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.core.annotation.AnnotatedElementUtils;
 import org.springframework.core.log.LogFormatUtils;
 import org.springframework.http.HttpStatus;
@@ -18,19 +22,56 @@ import org.springframework.web.util.DisconnectedClientHelper;
 /** Decides how exceptions are answered and logged. The texts are for the locale of {@code LocaleContextHolder}. */
 public final class ExceptionTranslator {
 
+    private static final Log logger = LogFactory.getLog(ExceptionTranslator.class);
+
+    private final ObjectProvider<ErrorCodeMapper> applicationMappers;
     private final List<ExceptionMapper> mappers;
     private final WebKitMessages messages;
 
-    public ExceptionTranslator(List<ExceptionMapper> mappers, WebKitMessages messages) {
+    /** The mappers of the application are looked up when needed, so that they may depend on anything. */
+    public ExceptionTranslator(ObjectProvider<ErrorCodeMapper> applicationMappers, List<ExceptionMapper> mappers,
+            WebKitMessages messages) {
+        this.applicationMappers = applicationMappers;
         this.mappers = mappers;
         this.messages = messages;
     }
 
     /** Returns the response for any exception that is not an {@link ErrorResponse}, which has its own. */
     public ExceptionMapper.Mapping translate(Exception ex) {
-        if (ex instanceof BusinessException businessException) {
-            return new ExceptionMapper.Mapping(Problems.of(businessException, messages), false);
+        ProblemDetail problem = applicationProblem(ex);
+        if (problem != null) {
+            return new ExceptionMapper.Mapping(problem, false);
         }
+        ExceptionMapper.Mapping mapping = translateUnknown(ex);
+        hideDetail(mapping.body(), HttpStatusCode.valueOf(mapping.body().getStatus()));
+        return mapping;
+    }
+
+    /** Returns the response if the application has an error code for the exception, otherwise {@code null}. */
+    public @Nullable ProblemDetail applicationProblem(@Nullable Throwable thrown) {
+        if (thrown instanceof BusinessException business) {
+            return Problems.of(business, messages);
+        }
+        ErrorCode code = thrown instanceof Exception ex && !(ex instanceof ErrorResponse) ? errorCode(ex) : null;
+        return code != null ? Problems.of(new BusinessException(code), messages) : null;
+    }
+
+    private @Nullable ErrorCode errorCode(Exception ex) {
+        for (ErrorCodeMapper mapper : applicationMappers.orderedStream().toList()) {
+            try {
+                ErrorCode code = mapper.map(ex);
+                if (code != null) {
+                    return code;
+                }
+            }
+            catch (RuntimeException failure) {
+                logger.warn("ErrorCodeMapper " + mapper.getClass().getName() + " failed", failure);
+            }
+        }
+        return null;
+    }
+
+    private ExceptionMapper.Mapping translateUnknown(Exception ex) {
         ResponseStatus annotation = AnnotatedElementUtils.findMergedAnnotation(ex.getClass(), ResponseStatus.class);
         if (annotation != null) {
             ProblemDetail body = ProblemDetail.forStatus(annotation.code());
@@ -54,9 +95,9 @@ public final class ExceptionTranslator {
         return new ExceptionMapper.Mapping(ProblemDetail.forStatus(status), false);
     }
 
-    /** Replaces texts that could tell clients about the inside of the server. */
-    public void hideDetail(Throwable ex, @Nullable Object body, HttpStatusCode status) {
-        if (status.is5xxServerError() && !(ex instanceof BusinessException) && body instanceof ProblemDetail problem) {
+    /** Replaces texts that could tell clients about the inside of the server. Not for errors of the application. */
+    public void hideDetail(@Nullable Object body, HttpStatusCode status) {
+        if (status.is5xxServerError() && body instanceof ProblemDetail problem) {
             problem.setDetail(messages.get(WebKitMessages.SERVER_ERROR));
         }
     }

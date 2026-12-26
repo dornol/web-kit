@@ -75,10 +75,11 @@ public final class WebKitMvcAutoConfiguration {
     @Bean
     @ConditionalOnMissingBean(value = ErrorController.class, search = SearchStrategy.CURRENT)
     ProblemErrorController webKitErrorController(ObjectProvider<ErrorAttributes> errorAttributes,
-            WebProperties properties, ObjectProvider<ErrorViewResolver> viewResolvers, WebKitMessages messages,
-            ErrorRecorder recorder, HtmlErrors htmlErrors) {
+            WebProperties properties, ObjectProvider<ErrorViewResolver> viewResolvers,
+            ExceptionTranslator translator, WebKitMessages messages, ErrorRecorder recorder, HtmlErrors htmlErrors) {
         return new ProblemErrorController(errorAttributes.getIfAvailable(DefaultErrorAttributes::new),
-                properties.getError(), viewResolvers.orderedStream().toList(), messages, recorder, htmlErrors);
+                properties.getError(), viewResolvers.orderedStream().toList(), translator, messages, recorder,
+                htmlErrors);
     }
 
     @Bean

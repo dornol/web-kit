@@ -45,8 +45,9 @@ public final class WebKitWebAutoConfiguration {
     }
 
     @Bean
-    ExceptionTranslator webKitExceptionTranslator(ObjectProvider<ExceptionMapper> mappers, WebKitMessages messages) {
-        return new ExceptionTranslator(mappers.orderedStream().toList(), messages);
+    ExceptionTranslator webKitExceptionTranslator(ObjectProvider<ErrorCodeMapper> applicationMappers,
+            ObjectProvider<ExceptionMapper> mappers, WebKitMessages messages) {
+        return new ExceptionTranslator(applicationMappers, mappers.orderedStream().toList(), messages);
     }
 
     @Bean

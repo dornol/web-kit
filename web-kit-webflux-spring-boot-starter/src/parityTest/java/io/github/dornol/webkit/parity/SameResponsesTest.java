@@ -2,11 +2,18 @@ package io.github.dornol.webkit.parity;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.jayway.jsonpath.JsonPath;
 import io.github.dornol.webkit.core.BusinessException;
 import io.github.dornol.webkit.core.ErrorCode;
 import io.github.dornol.webkit.core.ErrorType;
+import io.github.dornol.webkit.web.ErrorCodeMapper;
+import io.github.dornol.webkit.web.ErrorReport;
+import io.github.dornol.webkit.web.ErrorReporter;
 import io.github.dornol.webkit.web.guard.Idempotent;
 import io.github.dornol.webkit.web.guard.RateLimit;
+import jakarta.servlet.DispatcherType;
+import jakarta.servlet.Filter;
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.ConstraintViolationException;
 import jakarta.validation.Valid;
 import jakarta.validation.Validator;
@@ -24,6 +31,7 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 import java.util.TreeMap;
+import java.util.concurrent.CopyOnWriteArrayList;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
@@ -33,8 +41,10 @@ import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.boot.SpringBootConfiguration;
 import org.springframework.boot.WebApplicationType;
 import org.springframework.boot.autoconfigure.EnableAutoConfiguration;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnWebApplication;
 import org.springframework.boot.builder.SpringApplicationBuilder;
 import org.springframework.context.ConfigurableApplicationContext;
+import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Import;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
@@ -50,6 +60,8 @@ import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.client.ResourceAccessException;
 import org.springframework.web.server.ResponseStatusException;
+import org.springframework.web.server.WebFilter;
+import reactor.core.publisher.Mono;
 
 /** Clients must not notice whether a service uses Spring MVC or WebFlux. */
 class SameResponsesTest {
@@ -122,6 +134,33 @@ class SameResponsesTest {
     }
 
     @ParameterizedTest
+    @CsvSource({"/library/NOT_FOUND, 404, TEST_NOT_FOUND, 메시지", "/library/INTERNAL, 500, TEST_INTERNAL, 메시지",
+            "/library/none, 500, INTERNAL_ERROR, An error occurred", "/library/broken, 500, INTERNAL_ERROR, An error",
+            "/library/conflict, 400, TEST_INVALID, 메시지",
+            "/library/annotated, 403, TEST_PERMISSION_DENIED, 메시지", "/library/spring, 404, NOT_FOUND, reason"})
+    void sameErrorsForMappedExceptions(String path, int status, String code, String detail) throws Exception {
+        REPORTS.clear();
+        Response response = expectSame("GET", path, "en", Map.of(), null);
+
+        assertThat(response.status()).isEqualTo(status);
+        assertThat(response.body()).contains("\"code\":\"" + code + "\"", detail).doesNotContain("secret");
+        // The original exception, once from each server.
+        assertThat(REPORTS).hasSize(status == 500 ? 2 : 0)
+                .allSatisfy(report -> assertThat(report.exception()).isInstanceOf(LibraryException.class));
+    }
+
+    /** The error dispatch of Spring MVC writes the fields in another order. */
+    @Test
+    void mapsExceptionsInFilters() throws Exception {
+        for (var app : List.of(mvc, webflux)) {
+            Response response = send(app, "GET", "/library/filter", "en", Map.of(), null);
+            assertThat(response.status()).isEqualTo(409);
+            assertThat(JsonPath.<Map<String, Object>>read(response.body(), "$")).isEqualTo(Map.of("title", "Conflict",
+                    "status", 409, "detail", "메시지 {0}", "instance", "/library/filter", "code", "TEST_CONFLICT"));
+        }
+    }
+
+    @ParameterizedTest
     // One mistake each, because validators do not keep an order.
     @ValueSource(strings = {"{\"name\":\"\"}", "{\"name\":\"a\",\"items\":[{\"name\":\"\"}]}", "{broken", "", "{\"name\":{}}", "[]"})
     void sameErrorsForBodies(String body) throws Exception {
@@ -163,6 +202,27 @@ class SameResponsesTest {
         assertThat(rejected.headers().get("retry-after")).isNotEmpty();
     }
 
+    static final List<ErrorReport> REPORTS = new CopyOnWriteArrayList<>();
+
+    /** Stands for the exception of a library that knows nothing about web-kit. */
+    static class LibraryException extends RuntimeException {
+
+        final String reason;
+
+        LibraryException(String reason) {
+            super("secret");
+            this.reason = reason;
+        }
+    }
+
+    @ResponseStatus(HttpStatus.GONE)
+    static class AnnotatedLibraryException extends LibraryException {
+
+        AnnotatedLibraryException() {
+            super("PERMISSION_DENIED");
+        }
+    }
+
     record TestError(ErrorType type) implements ErrorCode {
         @Override
         public String code() {
@@ -200,6 +260,64 @@ class SameResponsesTest {
     @EnableAutoConfiguration
     @Import(TestController.class)
     static class App {
+
+        @Bean
+        ErrorReporter reporter() {
+            return REPORTS::add;
+        }
+
+        @Bean
+        @org.springframework.core.annotation.Order(1)
+        ErrorCodeMapper brokenMapper() {
+            return ex -> {
+                if (ex instanceof LibraryException library && library.reason.equals("broken")) {
+                    throw new IllegalStateException("secret");
+                }
+                return null;
+            };
+        }
+
+        @Bean
+        @org.springframework.core.annotation.Order(2)
+        ErrorCodeMapper libraryMapper() {
+            return ex -> {
+                if (ex instanceof DataIntegrityViolationException && "library".equals(ex.getMessage())) {
+                    return new TestError(ErrorType.INVALID);
+                }
+                if (ex instanceof ResponseStatusException) {
+                    return new TestError(ErrorType.CONFLICT);
+                }
+                return ex instanceof LibraryException library && !List.of("none", "broken").contains(library.reason)
+                        ? new TestError(ErrorType.valueOf(library.reason)) : null;
+            };
+        }
+
+        /** Comes after the mapper above, which therefore wins. */
+        @Bean
+        @org.springframework.core.annotation.Order(3)
+        ErrorCodeMapper lateMapper() {
+            return ex -> ex instanceof LibraryException library && library.reason.equals("NOT_FOUND")
+                    ? new TestError(ErrorType.EXTERNAL) : null;
+        }
+
+        @Bean
+        @ConditionalOnWebApplication(type = ConditionalOnWebApplication.Type.SERVLET)
+        Filter servletFilter() {
+            return (request, response, chain) -> {
+                if (((HttpServletRequest) request).getRequestURI().equals("/library/filter")
+                        && request.getDispatcherType() == DispatcherType.REQUEST) {
+                    throw new LibraryException("CONFLICT");
+                }
+                chain.doFilter(request, response);
+            };
+        }
+
+        @Bean
+        @ConditionalOnWebApplication(type = ConditionalOnWebApplication.Type.REACTIVE)
+        WebFilter webFilter() {
+            return (exchange, chain) -> exchange.getRequest().getPath().value().equals("/library/filter")
+                    ? Mono.error(new LibraryException("CONFLICT")) : chain.filter(exchange);
+        }
     }
 
     @RestController
@@ -227,6 +345,16 @@ class SameResponsesTest {
         String data() {
             throw new BusinessException(new TestError(ErrorType.CONFLICT)).data("available", 7)
                     .data("product", Map.of("id", "A-100"));
+        }
+
+        @GetMapping("/library/{reason}")
+        String library(@PathVariable String reason) {
+            throw switch (reason) {
+                case "conflict" -> new DataIntegrityViolationException("library");
+                case "annotated" -> new AnnotatedLibraryException();
+                case "spring" -> new ResponseStatusException(HttpStatus.NOT_FOUND, "reason");
+                default -> new LibraryException(reason);
+            };
         }
 
         @GetMapping("/unknown")

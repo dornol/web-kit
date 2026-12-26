@@ -81,15 +81,15 @@ class WebKitExceptionHandler extends ResponseEntityExceptionHandler {
     @Override
     protected @Nullable ResponseEntity<Object> handleExceptionInternal(
             Exception ex, @Nullable Object body, HttpHeaders headers, HttpStatusCode status, WebRequest request) {
+        if (body == null && ex instanceof ErrorResponse response) {
+            body = response.updateAndGetBody(getMessageSource(), LocaleContextHolder.getLocale());
+        }
+        translator.hideDetail(body, status);
         return respond(ex, body, headers, status, request, false);
     }
 
     private @Nullable ResponseEntity<Object> respond(Exception ex, @Nullable Object body, HttpHeaders headers,
             HttpStatusCode status, WebRequest request, boolean logStackTrace) {
-        if (body == null && ex instanceof ErrorResponse response) {
-            body = response.updateAndGetBody(getMessageSource(), LocaleContextHolder.getLocale());
-        }
-        translator.hideDetail(ex, body, status);
         ExceptionTranslator.log(logger, ex, body, status, logStackTrace);
         if (request instanceof ServletWebRequest servletRequest) {
             recorder.record(servletRequest.getRequest(), status.value(), Problems.code(body, status), ex);

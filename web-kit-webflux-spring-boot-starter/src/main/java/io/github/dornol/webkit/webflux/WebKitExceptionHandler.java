@@ -73,14 +73,10 @@ final class WebKitExceptionHandler implements ErrorWebExceptionHandler, Ordered 
     }
 
     private Result translate(Throwable ex) {
-        Result result = result(ex);
-        translator.hideDetail(ex, result.problem(), result.status());
-        return result;
-    }
-
-    private Result result(Throwable ex) {
         if (ex instanceof ErrorResponse response) {
-            return new Result(body(ex, response), response.getStatusCode(), response.getHeaders(), false);
+            ProblemDetail body = body(ex, response);
+            translator.hideDetail(body, response.getStatusCode());
+            return new Result(body, response.getStatusCode(), response.getHeaders(), false);
         }
         if (ex instanceof Exception exception) {
             ExceptionMapper.Mapping mapping = translator.translate(exception);
@@ -88,7 +84,9 @@ final class WebKitExceptionHandler implements ErrorWebExceptionHandler, Ordered 
                     mapping.logStackTrace());
         }
         HttpStatus status = HttpStatus.INTERNAL_SERVER_ERROR;
-        return new Result(ProblemDetail.forStatus(status), status, new HttpHeaders(), false);
+        ProblemDetail body = ProblemDetail.forStatus(status);
+        translator.hideDetail(body, status);
+        return new Result(body, status, new HttpHeaders(), false);
     }
 
     private ProblemDetail body(Throwable ex, ErrorResponse response) {

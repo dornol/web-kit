@@ -166,6 +166,28 @@ Add `spring-boot-starter-validation` to the application. Without it, Spring igno
 
 Malformed JSON and missing or mistyped request parameters fail before validation. They are answered with `BAD_REQUEST` and have no `errors`.
 
+### Exceptions of other libraries
+
+web-kit does not know the exceptions of your libraries, so they are answered with 500. Register an `ErrorCodeMapper` bean to give them an error code of the application, here for [file-kit](https://github.com/dornol/file-kit):
+
+```java
+@Bean
+ErrorCodeMapper fileErrors() {
+    return exception -> exception instanceof FileStorageException file
+            ? switch (file.getMessageKey()) {
+                case FileStorageException.FILE_NOT_FOUND -> FileError.FILE_NOT_FOUND;
+                case FileStorageException.FILE_TOO_LARGE -> FileError.FILE_TOO_LARGE;
+                default -> null; // stays 500
+            }
+            : null;
+}
+```
+
+- The answer is the same as for a `BusinessException` with that code, including translations. The log and an `ErrorReporter` still get the original exception.
+- The message of the code is sent to the client, the one of the exception is not. For placeholders or data, catch the exception and throw a `BusinessException` instead.
+- It comes before the rules of the table above, so it can also give a data conflict or a failed call a code of its own. Exceptions of Spring that are an `ErrorResponse`, such as `ResponseStatusException`, keep their answer.
+- With several beans, the first code counts. Use `@Order` if that matters.
+
 ### HTML error pages
 
 By default browsers see the JSON as well. If the application renders pages, for example with Thymeleaf, set `web-kit.html-errors=true`. Requests whose `Accept` header names `text/html` then get the error page, while `fetch` and similar clients still get JSON:
@@ -737,6 +759,7 @@ IDEs that support Spring Boot complete these settings and show their description
 
 - **Your own `@ExceptionHandler` wins.** A `@RestControllerAdvice` of the application comes first, even without `@Order`.
 - **A `ResponseEntityExceptionHandler` bean replaces the one of web-kit completely**, including the handling of `BusinessException`.
+- An `ErrorCodeMapper` bean gives [exceptions of other libraries](#exceptions-of-other-libraries) an error code, without a handler of its own.
 - An `ErrorController` bean of the application replaces the one of web-kit. With WebFlux, an `ErrorWebExceptionHandler` bean does.
 - Your own `AuthenticationEntryPoint` or `AccessDeniedHandler` bean replaces the default of the same type.
 

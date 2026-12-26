@@ -1,6 +1,6 @@
 package io.github.dornol.webkit.mvc;
 
-import io.github.dornol.webkit.core.BusinessException;
+import io.github.dornol.webkit.web.internal.ExceptionTranslator;
 import io.github.dornol.webkit.web.internal.ProblemCodes;
 import io.github.dornol.webkit.web.internal.Problems;
 import io.github.dornol.webkit.web.internal.WebKitMessages;
@@ -32,15 +32,17 @@ import org.springframework.web.servlet.ModelAndView;
 class ProblemErrorController extends BasicErrorController {
 
     private final ErrorAttributes errorAttributes;
+    private final ExceptionTranslator translator;
     private final WebKitMessages messages;
     private final ErrorRecorder recorder;
     private final HtmlErrors htmlErrors;
 
     ProblemErrorController(ErrorAttributes errorAttributes, ErrorProperties errorProperties,
-            List<ErrorViewResolver> errorViewResolvers, WebKitMessages messages, ErrorRecorder recorder,
-            HtmlErrors htmlErrors) {
+            List<ErrorViewResolver> errorViewResolvers, ExceptionTranslator translator, WebKitMessages messages,
+            ErrorRecorder recorder, HtmlErrors htmlErrors) {
         super(errorAttributes, errorProperties, errorViewResolvers);
         this.errorAttributes = errorAttributes;
+        this.translator = translator;
         this.messages = messages;
         this.recorder = recorder;
         this.htmlErrors = htmlErrors;
@@ -96,12 +98,9 @@ class ProblemErrorController extends BasicErrorController {
     }
 
     private ProblemDetail problem(HttpStatus status, @Nullable Throwable exception, HttpServletRequest request) {
-        ProblemDetail problem;
-        if (exception instanceof BusinessException ex) {
-            // The container only knows 500 for exceptions, but the error code says more.
-            problem = Problems.of(ex, messages);
-        }
-        else {
+        // The container only knows 500 for exceptions, but an error code says more.
+        ProblemDetail problem = translator.applicationProblem(exception);
+        if (problem == null) {
             problem = ProblemDetail.forStatus(status);
             problem.setDetail(Problems.fixedDetail(status, messages));
         }
