@@ -119,8 +119,9 @@ final class JdbcIdempotencyStore implements IdempotencyStore {
             nextCleanup = now + CLEANUP_INTERVAL;
         }
         try {
-            List<String> expired = inTransaction(() -> cleanupJdbc.queryForList(
-                    "SELECT id FROM " + TABLE + " WHERE expires_at <= ? ORDER BY id", String.class, now));
+            List<String> expired = inTransaction(() -> cleanupJdbc.query(
+                    "SELECT id FROM " + TABLE + " WHERE expires_at <= ? ORDER BY id",
+                    (result, index) -> result.getString(1), now));
             if (!expired.isEmpty()) {
                 List<Object[]> rows = expired.stream().map(id -> new Object[] {id, now}).toList();
                 inTransaction(() -> jdbc.batchUpdate(

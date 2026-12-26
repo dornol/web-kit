@@ -53,7 +53,7 @@ final class IdempotencyFilter implements WebFilter, Ordered {
      * response can be stored.
      */
     private Mono<Void> process(IdempotentExchange exchange, WebFilterChain chain) {
-        AtomicReference<Throwable> notHandledHere = new AtomicReference<>();
+        AtomicReference<@Nullable Throwable> notHandledHere = new AtomicReference<>();
         WebHandler handler = target -> chain.filter(target).onErrorResume(
                 ex -> !exchange.isClaimed() || isForSecurity(ex),
                 ex -> {

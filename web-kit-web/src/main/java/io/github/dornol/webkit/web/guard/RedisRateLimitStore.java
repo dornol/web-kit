@@ -26,6 +26,8 @@ final class RedisRateLimitStore implements RateLimitStore {
         this.redis = new StringRedisTemplate(connectionFactory);
     }
 
+    // Spring declares the result as never null, but passes on whatever Redis returns.
+    @SuppressWarnings("ConstantValue")
     @Override
     public Usage add(String key, Duration per) {
         String result = redis.execute(ADD, List.of(key), Long.toString(per.toMillis()));

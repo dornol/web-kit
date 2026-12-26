@@ -74,6 +74,8 @@ public final class WebKitMessages {
     }
 
     private @Nullable String find(String key, @Nullable Object @Nullable [] args) {
+        // Spring does not expect null among the arguments, but MessageFormat prints it as "null".
+        @SuppressWarnings("NullableProblems")
         String message = application.getMessage(key, args, null, LocaleContextHolder.getLocale());
         // With spring.messages.use-code-as-default-message=true a missing message comes back as its key.
         return key.equals(message) ? null : message;
