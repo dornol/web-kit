@@ -18,6 +18,9 @@ spring:
     context-propagation: auto
 
 web-kit:
+  spa:
+    # static/index.html answers /pages/orders/1 and other addresses that only the frontend knows.
+    enabled: true
   logging:
     enabled: true
     include-user: true

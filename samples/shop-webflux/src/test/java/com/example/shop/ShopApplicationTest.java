@@ -134,4 +134,15 @@ class ShopApplicationTest {
                     .allMatch(line -> line.matches("import (java\\.|io\\.github\\.dornol\\.webkit\\.core\\.).*")));
         }
     }
+
+    @Test
+    void addressesOfTheFrontendSurviveAReload() throws Exception {
+        for (String path : new String[] {"/", "/pages/orders/1"}) {
+            HttpResponse<String> page = send(request(null, path).header("Accept", "text/html"));
+            assertThat(page.statusCode()).isEqualTo(200);
+            assertThat(page.body()).contains("<script src=\"/app.js\">");
+        }
+        assertProblem(send(request(null, "/pages/gone.js").header("Accept", "*/*")), 404, "NOT_FOUND");
+        assertProblem(send(request("kim", "/nowhere").header("Accept", "application/json")), 404, "NOT_FOUND");
+    }
 }

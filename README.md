@@ -538,6 +538,30 @@ With `spring-boot-starter-data-redis`, all servers count together in the Redis o
 
 With `web-kit.enabled=false`, `@RateLimit` has no effect and there is no `RateLimiter` bean.
 
+## Single-page applications
+
+If the build output of React, Vue or a similar framework is in `src/main/resources/static`, addresses such as `/orders/1` exist only in the browser, and a reload is answered with 404. Set `web-kit.spa.enabled=true` to answer them with `index.html`:
+
+```yaml
+web-kit:
+  spa:
+    enabled: true
+spring:
+  web:
+    resources:
+      cache:
+        cachecontrol:
+          max-age: 365d   # for files with a hash in their name, such as app.3f2a1c.js
+```
+
+- Controllers and files come first. Only what would be a 404 gets the page, and only if the `Accept` header names `text/html`, as browsers do when they open a page. Scripts, styles and `fetch` still get their 404.
+- Paths below `/api` and `/actuator` never get the page. Change that with `web-kit.spa.exclude-paths`. Paths whose last part has a dot, such as `/report.pdf`, do not get it either.
+- `index.html` is sent with `Cache-Control: no-cache`, whatever is set for the other files. Otherwise browsers would ask for files of the previous version after a deployment.
+- Use a prefix such as `/api` for the API. If the frontend and a controller share an address, the controller answers.
+- With Spring Security, permit the page and its files, and protect the API: `.requestMatchers("/api/**").authenticated().anyRequest().permitAll()`.
+- `index.html` is looked for in `spring.web.resources.static-locations` when the application starts. If it is missing, there is a warning and nothing else changes.
+- It is not needed if the frontend is served by nginx, a CDN or its own server.
+
 ## Concurrency limits
 
 Spring already limits how many calls of a method run at the same time on one server, so web-kit does not. Add `@EnableResilientMethods` to a configuration class, because Spring Boot does not turn it on:
@@ -662,6 +686,8 @@ IDEs that support Spring Boot complete these settings and show their description
 | --- | --- | --- |
 | `web-kit.enabled` | `true` | Turns web-kit off. Its Spring Security beans disappear too, so a filter chain that injects them no longer starts. |
 | `web-kit.html-errors` | `false` | Shows the error page of the application to browsers instead of JSON |
+| `web-kit.spa.enabled` | `false` | Answers unknown addresses with `index.html` when a browser opens them |
+| `web-kit.spa.exclude-paths` | `/api/**`, `/actuator/**` | Path patterns that never get `index.html` |
 | `web-kit.trace-id.header-name` | `X-Trace-Id` | Name of the trace id header |
 | `web-kit.alerts.interval` | | Reports repeated errors together, once per interval. Without it, every error is reported |
 | `web-kit.logging.enabled` | `false` | Logs one line per request |

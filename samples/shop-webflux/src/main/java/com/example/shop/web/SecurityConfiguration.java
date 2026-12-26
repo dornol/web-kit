@@ -21,6 +21,8 @@ class SecurityConfiguration {
                 .authorizeExchange(exchanges -> exchanges
                         // Closed by web-kit unless the profile "local" opens them.
                         .pathMatchers("/v3/api-docs/**", "/swagger-ui/**", "/swagger-ui.html", "/webjars/**").permitAll()
+                        // The frontend has no secrets. Its data comes from the API, which needs a login.
+                        .pathMatchers("/", "/index.html", "/app.js", "/pages/**").permitAll()
                         .pathMatchers("/actuator/**").hasRole("ADMIN")
                         .anyExchange().authenticated())
                 .httpBasic(basic -> basic.authenticationEntryPoint(entryPoint))

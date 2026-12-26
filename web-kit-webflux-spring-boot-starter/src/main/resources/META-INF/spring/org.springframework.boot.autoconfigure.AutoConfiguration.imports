@@ -2,3 +2,4 @@ io.github.dornol.webkit.webflux.WebKitWebFluxAutoConfiguration
 io.github.dornol.webkit.webflux.RequestLoggingAutoConfiguration
 io.github.dornol.webkit.webflux.IdempotencyAutoConfiguration
 io.github.dornol.webkit.webflux.RateLimitAutoConfiguration
+io.github.dornol.webkit.webflux.SpaAutoConfiguration

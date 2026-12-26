@@ -13,6 +13,21 @@
       "defaultValue": false
     },
     {
+      "name": "web-kit.spa.enabled",
+      "type": "java.lang.Boolean",
+      "description": "Whether addresses without a file or controller get the index.html of a single-page application when a browser opens them.",
+      "defaultValue": false
+    },
+    {
+      "name": "web-kit.spa.exclude-paths",
+      "type": "java.util.List<java.lang.String>",
+      "description": "Path patterns that never get the page of the single-page application.",
+      "defaultValue": [
+        "/api/**",
+        "/actuator/**"
+      ]
+    },
+    {
       "name": "web-kit.trace-id.header-name",
       "type": "java.lang.String",
       "description": "Name of the response header that carries the trace id.",

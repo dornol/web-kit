@@ -1,7 +1,6 @@
 package io.github.dornol.webkit.web.internal;
 
 import java.time.Duration;
-import java.util.List;
 import java.util.regex.Pattern;
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
@@ -9,9 +8,6 @@ import org.slf4j.LoggerFactory;
 import org.slf4j.MDC;
 import org.slf4j.event.Level;
 import org.slf4j.spi.LoggingEventBuilder;
-import org.springframework.http.server.PathContainer;
-import org.springframework.web.util.pattern.PathPattern;
-import org.springframework.web.util.pattern.PathPatternParser;
 
 /** Writes the line for a request. */
 public final class RequestLog {
@@ -20,34 +16,23 @@ public final class RequestLog {
 
     private static final Logger log = LoggerFactory.getLogger(RequestLog.class);
 
-    private final List<PathPattern> excludedPaths;
+    private final ExcludedPaths excludedPaths;
     private final Duration slowThreshold;
     private final @Nullable QueryMasker queryMasker;
 
     public RequestLog(RequestLoggingProperties properties) {
-        this.excludedPaths = properties.excludePaths().stream().map(PathPatternParser.defaultInstance::parse).toList();
+        this.excludedPaths = new ExcludedPaths(properties.excludePaths());
         this.slowThreshold = properties.slowThreshold();
         this.queryMasker = properties.includeQuery() ? new QueryMasker(properties.maskedParams()) : null;
     }
 
     /** Starts the time for a request, or returns {@code null} if it is not logged. */
     public @Nullable Entry start(String method, String path, String pathInApplication, @Nullable String query) {
-        if (isExcluded(pathInApplication)) {
+        if (excludedPaths.contain(pathInApplication)) {
             return null;
         }
         String target = queryMasker != null && query != null ? path + "?" + queryMasker.mask(query) : path;
         return new Entry(clean(method), clean(target), System.nanoTime());
-    }
-
-    private boolean isExcluded(String path) {
-        try {
-            PathContainer container = PathContainer.parsePath(path);
-            return excludedPaths.stream().anyMatch(pattern -> pattern.matches(container));
-        }
-        catch (IllegalArgumentException ex) {
-            // Not decodable, so it cannot be one of the excluded paths.
-            return false;
-        }
     }
 
     /** Writes the line, but only once per entry. The status is {@code null} if the client did not wait for it. */
@@ -98,7 +83,7 @@ public final class RequestLog {
     }
 
     /** Keeps clients from faking log lines. */
-    private static String clean(String value) {
+    static String clean(String value) {
         return LINE_BREAKS.matcher(value).replaceAll("_");
     }
 
