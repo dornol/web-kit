@@ -21,18 +21,20 @@ Successful responses are left alone.
 
 ## Installation
 
-> **Not published to Maven Central yet.** Until then, use a local checkout as a Gradle composite build.
-
-```kotlin
-// settings.gradle.kts
-includeBuild("../web-kit")
-```
-
 ```kotlin
 // build.gradle.kts
-implementation("io.github.dornol:web-kit-mvc-spring-boot-starter")
+implementation("io.github.dornol:web-kit-mvc-spring-boot-starter:0.1.0")
 // or, for WebFlux
-implementation("io.github.dornol:web-kit-webflux-spring-boot-starter")
+implementation("io.github.dornol:web-kit-webflux-spring-boot-starter:0.1.0")
+```
+
+```xml
+<!-- pom.xml -->
+<dependency>
+    <groupId>io.github.dornol</groupId>
+    <artifactId>web-kit-mvc-spring-boot-starter</artifactId>
+    <version>0.1.0</version>
+</dependency>
 ```
 
 | Module | Use it in | Runtime dependencies |
@@ -702,7 +704,7 @@ WebFlux has classes of its own, such as `org.springframework.web.reactive.resour
 `web-kit-test` finds mistakes that the compiler does not see, and shortens tests of error responses:
 
 ```kotlin
-testImplementation("io.github.dornol:web-kit-test")
+testImplementation("io.github.dornol:web-kit-test:0.1.0")
 ```
 
 ```java

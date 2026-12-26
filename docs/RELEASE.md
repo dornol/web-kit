@@ -36,4 +36,4 @@ GitHub 저장소에 `dornol` 환경을 만들고 시크릿을 등록한다. exce
    scripts/verify-consumers.sh 0.1.0 https://repo1.maven.org/maven2
    ```
 
-6. 첫 배포라면 README의 Installation을 Maven Central 기준으로 바꾼다.
+6. README에 적힌 버전을 새 버전으로 바꾼다.
