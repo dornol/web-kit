@@ -82,6 +82,8 @@ jobs:
           curl -fsSL --retry 3 -o "$RUNNER_TEMP/install.sh" \
             "https://raw.githubusercontent.com/dornol/dornguard/$DORNGUARD_VERSION/scripts/install.sh"
           sh "$RUNNER_TEMP/install.sh" "$DORNGUARD_VERSION" --with-deps
+          # --with-deps는 Semgrep과 PMD만 설치한다. 샘플의 JavaScript 검사에는 ESLint가 필요하다.
+          "$HOME/.local/bin/dornguard" engines install eslint
           echo "$HOME/.local/bin" >> "$GITHUB_PATH"
 
       - name: Check
